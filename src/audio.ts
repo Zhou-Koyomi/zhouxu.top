@@ -367,21 +367,28 @@ export class TerminalAudio {
   }
   async unlock() {
     this.unlocked = true;
-    await this.activate();
-    return this.context?.state === "running" && (!this.prefs.music || Boolean(this.buffers));
+    try {
+      const c = this.context ?? this.createContext();
+      // Resume inside the click. Music buffers load afterwards in activate();
+      // sound effects never require the music download to finish.
+      const resume = c.state === "running" ? Promise.resolve() : c.resume();
+      await Promise.all([this.suspension, resume]);
+      if (this.disposed || document.hidden || c.state !== "running") return false;
+      void this.activate();
+      return true;
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : "Audio unavailable";
+      return false;
+    }
   }
   // Fetch compressed tracks while the entry screen is visible; create/resume
   // the audio device only from a real click or keyboard activation.
   prepareMusic() {
     if (this.musicData) return Promise.resolve(this.musicData);
     this.fetching ??= Promise.all(STEMS.map(async name => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = await fetch(assetUrl(`audio/${name}.ogg`), { signal: controller.signal });
-        if (!response.ok) throw new Error(`Music ${name}: ${response.status}`);
-        return await response.arrayBuffer();
-      } finally { clearTimeout(timeout); }
+      const response = await fetch(assetUrl(`audio/${name}.ogg`));
+      if (!response.ok) throw new Error(`Music ${name}: ${response.status}`);
+      return await response.arrayBuffer();
     })).then(data => this.musicData = data).finally(() => { this.fetching = undefined; });
     return this.fetching;
   }

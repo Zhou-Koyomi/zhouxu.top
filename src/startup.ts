@@ -52,40 +52,17 @@ export class StartupGate {
     this.status.textContent = "轻触屏幕或按 Enter 开始";
     this.button.focus({ preventScroll: true });
   }
-  private async enter() {
-    const request = ++this.request;
+  private enter() {
+    ++this.request;
     this.state = "starting";
     this.options.root.dataset.entry = "starting";
-    // aria-disabled preserves keyboard focus while repeated input is ignored.
     this.button.setAttribute("aria-disabled", "true");
-    this.button.textContent = "正在准备声音…";
-    this.status.textContent = "准备完成后开始播放";
-    this.silent.hidden = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const unlocked = await Promise.race([
-        this.options.unlock(),
-        new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), 20000); }),
-      ]);
-      if (request !== this.request) return;
-      if (unlocked && !document.hidden) this.finish(false);
-      else {
-        this.options.cancel();
-        this.state = "error";
-        this.options.root.dataset.entry = "error";
-        this.button.removeAttribute("aria-disabled");
-        this.button.textContent = "重试声音并进入 →";
-        this.status.textContent = "声音暂未就绪，请重试或无声进入";
-      }
-    } catch {
-      if (request !== this.request) return;
-      this.options.cancel();
-      this.state = "error";
-      this.options.root.dataset.entry = "error";
-      this.button.removeAttribute("aria-disabled");
-      this.button.textContent = "重试声音并进入 →";
-      this.status.textContent = "声音暂未就绪，请重试或无声进入";
-    } finally { clearTimeout(timer); }
+    this.button.textContent = "正在进入…";
+    this.status.textContent = "声音将在载入完成后自动开始";
+    // Resume the audio context inside this click, but never hold navigation
+    // for network buffers or decoding. Sound stays best-effort.
+    void this.options.unlock().catch(() => {});
+    this.finish(false);
   }
   private finish(silent: boolean) {
     if (this.state === "started") return;

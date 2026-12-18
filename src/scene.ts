@@ -899,7 +899,33 @@ export class ArchiveScene {
   private mainBoardPromise?: Promise<
     Awaited<ReturnType<ArchiveScene["buildArtworkBoard"]>>
   >;
+  private mainBoard?: Awaited<ReturnType<ArchiveScene["buildArtworkBoard"]>>;
+  private artworkPreviewActive: boolean | null = null;
   private boardTicket = 0;
+  private syncArtworkPreview() {
+    const board = this.mainBoard;
+    if (!board) return;
+    const active = !this.targetDetail;
+    if (this.artworkPreviewActive === active) return;
+    this.artworkPreviewActive = active;
+    for (const mesh of board.meshes) {
+      const baseZ =
+        mesh.userData.artworkBaseZ === undefined
+          ? mesh.position.z
+          : (mesh.userData.artworkBaseZ as number);
+      mesh.userData.artworkBaseZ = baseZ;
+      mesh.position.z = baseZ + (active ? 0.12 : 0);
+      mesh.renderOrder = active ? 9000 : 0;
+      for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        mat.depthTest = !active;
+        mat.depthWrite = !active;
+        mat.transparent = active;
+        mat.needsUpdate = true;
+      }
+    }
+    const label = this.model.children[this.model.children.length - 1] as THREE.Mesh;
+    if (!label.userData.surface) label.position.z = active ? 0.33 : 0.255;
+  }
   private applyArtworkVariant(index: number) {
     const id = records[index]?.id as string | undefined;
     const artwork = id ? ARTWORKS[id] : undefined;
@@ -909,13 +935,22 @@ export class ArchiveScene {
       else if (this.artworkHiddenSurfaces.has(child.userData.surface as string))
         child.visible = !artwork;
     }
-    if (!artwork || !id) return;
-    this.mainBoardPromise ??= this.buildArtworkBoard(id, true).then((board) => {
+    if (!artwork || !id) {
+      const label = this.model.children[this.model.children.length - 1] as THREE.Mesh;
+      if (!label.userData.surface) label.position.z = 0.255;
+      return;
+    }
+    this.mainBoardPromise ??= this.buildArtworkBoard(id, false).then((board) => {
       // 标签必须是 this.model 的最后一个 child（select 的离场副本按此取标签）。
       const label = this.model.children[this.model.children.length - 1];
-      for (const mesh of board.meshes) mesh.visible = false;
+      for (const mesh of board.meshes) {
+        mesh.visible = false;
+      }
       this.model.add(...board.meshes);
       this.model.add(label);
+      this.mainBoard = board;
+      this.artworkPreviewActive = null;
+      this.syncArtworkPreview();
       return board;
     });
     void Promise.all([this.mainBoardPromise, this.loadArtworkTexture(id)]).then(
@@ -929,6 +964,8 @@ export class ArchiveScene {
           texture,
         );
         for (const mesh of board.meshes) mesh.visible = true;
+        this.artworkPreviewActive = null;
+        this.syncArtworkPreview();
       },
     );
   }
@@ -1209,6 +1246,9 @@ export class ArchiveScene {
   private emitPulse(cell: ArchiveCell) {
     this.pulses.push({ ...cell, time: this.clock });
     this.pulses = this.pulses.slice(-6);
+  }
+  refreshLabel(index: number) {
+    this.drawLabel(index);
   }
   private drawLabel(index: number) {
     if (!this.labelTexture) return;
@@ -1903,6 +1943,7 @@ export class ArchiveScene {
     // are disabled; the document mask uses the same timeline independently.
     this.decryption.update(dt, detail > .78 && this.lift.value > 3.3, false,
       cinematic ? shot + 5 : undefined);
+    this.syncArtworkPreview();
     this.appearance.apply(this.model, ease(this.lift.value / 0.4), !cinematic && this.lift.value <= .401);
     this.appearance.setClarity(this.model, this.modelClarity());
     // Reference 26.92–27.76: the array travels horizontally into a white field.

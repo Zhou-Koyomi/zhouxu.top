@@ -320,10 +320,6 @@ const entry =
     : undefined;
 if (entry) {
   audio.holdForEntry();
-  if (prefs.music)
-    void audio.prepareMusic().catch(() => {
-      /* Entry offers retry. */
-    });
 }
 let audioPreview = false,
   audioPreviewRequest = 0;
@@ -1309,7 +1305,10 @@ const documentDecryption = new DocumentDecryption();
 // A newly opened archive can introduce another font shard. Re-measure its
 // redaction lines after font swap while retaining the current reveal progress.
 document.fonts.addEventListener("loadingdone", () =>
-  documentDecryption.refresh(),
+  {
+    documentDecryption.refresh();
+    if (scene) scene.refreshLabel(selected);
+  },
 );
 
 let lastTime = 0,
@@ -1536,32 +1535,25 @@ async function start() {
       threeState = "off";
       syncThreeButton();
     }
-    await Promise.all([
-      scene?.load(),
-      // With unicode-range faces, preload the opening's actual characters,
-      // not every font shard. Other archive text loads on demand.
-      document.fonts.load(
-        "300 20px MiSans",
-        "ACCESS WELCOME TO INTERNAL DATABASE",
-      ),
-      document.fonts.load(
-        "400 20px MiSans",
-        "身份信息确认请求已接收开始处理权限验证通过选择档案：0123456789 ZHOUXU",
-      ),
-      document.fonts.load(
-        "600 20px MiSans",
-        "PERSONAL ARCHIVE ANALYSIS OS",
-      ),
-      document.fonts.load(
-        "700 20px MiSans",
-        "ZHOUXU.TOP ZHOUXU PERSONAL ARCHIVE WELCOME TO INTERNAL DATABASE",
-      ),
-    ]);
+    await scene?.load();
     if (scene) bindScene(scene);
     savePrefs();
     ready = true;
     select(0);
-    if (entry) entry.ready();
+    // The entry must not wait for optional opening fonts: with unicode-range
+    // faces these can be dozens of requests on a cold mobile connection.
+    void preloadOpeningFonts().then(() => {
+      if (scene) scene.refreshLabel(selected);
+    });
+    if (entry) {
+      entry.ready();
+      // The click is the user gesture; music starts loading behind the button
+      // only after the scene has finished, so it cannot delay the entry itself.
+      if (prefs.music)
+        void audio.prepareMusic().catch(() => {
+          /* Sound is best-effort; entering never waits for music. */
+        });
+    }
     else {
       if (isWallpaper) {
         // CEF allows automatic audio; never block the visual on audio policy or decoding.
@@ -1577,6 +1569,24 @@ async function start() {
     $("#loading").innerHTML =
       '<div class="error-state"><strong>CONNECTION INTERRUPTED</strong><p>三维档案资源未能载入。请确认浏览器已启用硬件加速，然后重新连接。</p><button onclick="location.reload()">RECONNECT →</button></div>';
   }
+}
+
+function preloadOpeningFonts() {
+  return Promise.all([
+    document.fonts.load(
+      "300 20px MiSans",
+      "ACCESS WELCOME TO INTERNAL DATABASE",
+    ),
+    document.fonts.load(
+      "400 20px MiSans",
+      "身份信息确认请求已接收开始处理权限验证通过选择档案：0123456789 ZHOUXU",
+    ),
+    document.fonts.load("600 20px MiSans", "PERSONAL ARCHIVE ANALYSIS OS"),
+    document.fonts.load(
+      "700 20px MiSans",
+      "ZHOUXU.TOP ZHOUXU PERSONAL ARCHIVE WELCOME TO INTERNAL DATABASE",
+    ),
+  ]).catch(() => {});
 }
 function completeStartup(silent: boolean) {
   if (started || !ready) return;
