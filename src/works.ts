@@ -76,4 +76,18 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     height: 1552,
     partLabels: ARTWORK_PART_LABELS,
   },
+  "X-015": {
+    src: "/works/X-015.png",
+    title: "夏日已逝",
+    width: 811,
+    height: 1200,
+    partLabels: ARTWORK_PART_LABELS,
+  },
+  "X-016": {
+    src: "/works/X-016.png",
+    title: "电子初音",
+    width: 1280,
+    height: 1890,
+    partLabels: ARTWORK_PART_LABELS,
+  },
 };
