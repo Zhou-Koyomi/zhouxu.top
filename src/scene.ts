@@ -818,12 +818,14 @@ export class ArchiveScene {
       printFront,
       printBack,
     ];
-    // 琥珀玻璃框：transmission 与全站 Frosted_Polymer 同一语言，必须明显半透明。
+    // Keep the amber frame in the opaque pass: a second transmissive material
+    // behind the cover's transmission pass disappeared while the card was
+    // assembled, leaving only the flat print visible.
     const frameMaterial = new THREE.MeshPhysicalMaterial({
       color: "#ed821b",
       roughness: 0.28,
       metalness: 0,
-      transmission: 0.7,
+      transmission: 0,
       thickness: 0.04,
       ior: 1.46,
       attenuationColor: new THREE.Color("#c25e07"),
@@ -913,10 +915,11 @@ export class ArchiveScene {
     board.layout(aspect, texture);
     return board;
   }
-  // 主场景详情预览的作品变体：作品档案隐藏圆环与机壳刻字网格（光学环残余的
-  // Optical_Edges 环肩被象牙背板自然遮挡），懒创建展板挂入 this.model；
+  // 主场景详情预览的作品变体：作品档案隐藏全部光学环组与机壳刻字网格，
+  // 懒创建展板挂入 this.model；
   // 切换作品只换纹理与比例，几何与材质复用。
   private artworkHiddenSurfaces = new Set([
+    "Optical_Edges",
     "Subsurface_Optics",
     "Optical_Film_Edge",
     "Amber_Optical_Inlay",

@@ -229,6 +229,22 @@ const prefs = {
       : automaticColorTheme,
   themeChosen: storedPrefs.themeChosen === true,
 };
+// An earlier sound-failure fallback ("关闭声音并进入") persisted both audio
+// switches as false. That also suppressed the next visit's entry gate because
+// the gate was only created when sound was enabled. Restore that state once;
+// later choices made explicitly in the settings still persist normally.
+try {
+  const restoredAudio = "rhine-audio-entry-restore-v1";
+  if (
+    localStorage.getItem(restoredAudio) === null &&
+    !prefs.sound &&
+    !prefs.music
+  ) {
+    prefs.sound = true;
+    prefs.music = true;
+  }
+  localStorage.setItem(restoredAudio, "1");
+} catch {}
 const motionActive = (key: MotionKey) => motionEnabled(prefs.motion, key);
 const motionIsReduced = () =>
   Object.values(prefs.motion).every((value) => !value);
@@ -309,15 +325,14 @@ const loading = $("#loading");
 $("#viewport").append(loading);
 $("#stage").inert = true;
 $(".mobile-entry").inert = true;
-const entry =
-  !isWallpaper && !reviewEntry && (prefs.sound || prefs.music)
-    ? new StartupGate({
-        root: loading,
-        unlock: () => audio.unlock(),
-        cancel: () => audio.cancelEntry(),
-        start: (silent) => completeStartup(silent),
-      })
-    : undefined;
+const entry = !isWallpaper && !reviewEntry
+  ? new StartupGate({
+      root: loading,
+      unlock: () => audio.unlock(),
+      cancel: () => audio.cancelEntry(),
+      start: (silent) => completeStartup(silent),
+    })
+  : undefined;
 if (entry) {
   audio.holdForEntry();
 }
