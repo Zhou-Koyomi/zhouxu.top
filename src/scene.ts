@@ -878,12 +878,14 @@ export class ArchiveScene {
         // 竖图以高为基准、横图以宽为基准。
         const printW = nextAspect > 1 ? 3.017 : 2.122 * nextAspect;
         const printH = nextAspect > 1 ? 3.017 / nextAspect : 2.122;
-        back.scale.set(3.057, 2.162, 1);
         back.position.set(cx, cy, 0.143);
         print.scale.set(printW, printH, 1);
         print.position.set(cx, cy, 0.1625);
         const outerW = printW + 0.06,
           outerH = printH + 0.06;
+        // The ivory backing follows the picture and its amber frame instead
+        // of staying a wide landscape-sized slab behind a narrow portrait.
+        back.scale.set(outerW, outerH, 1);
         bars[0].scale.set(outerW, 1, 1);
         bars[0].position.set(cx, cy + printH / 2 - 0.015, 0.165);
         bars[1].scale.set(outerW, 1, 1);
