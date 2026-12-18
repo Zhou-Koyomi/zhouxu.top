@@ -194,10 +194,13 @@ const storedPrefs = readLocal<
     rendering: RenderQuality;
     superPerformance: boolean;
     colorTheme: "light" | "dark";
+    themeChosen: boolean;
     motion: StoredMotion;
     motionPreset: MotionPreset;
   }>
 >("rhine-settings", {});
+const automaticColorTheme: "light" | "dark" =
+  new Date().getHours() >= 20 ? "dark" : "light";
 const initialMotion = createMotionPreferences(
   storedPrefs.motion,
   storedPrefs.reduced ??
@@ -220,11 +223,11 @@ const prefs = {
     storedPrefs.quality !== false,
   ),
   colorTheme:
-    storedPrefs.colorTheme === "dark" || storedPrefs.colorTheme === "light"
+    storedPrefs.themeChosen === true &&
+    (storedPrefs.colorTheme === "dark" || storedPrefs.colorTheme === "light")
       ? storedPrefs.colorTheme
-      : new Date().getHours() >= 20
-        ? "dark"
-        : "light",
+      : automaticColorTheme,
+  themeChosen: storedPrefs.themeChosen === true,
 };
 const motionActive = (key: MotionKey) => motionEnabled(prefs.motion, key);
 const motionIsReduced = () =>
@@ -339,7 +342,11 @@ function recordAccess() {
 }
 function saveAudioPrefs() {
   try {
-    localStorage.setItem("rhine-settings", JSON.stringify(prefs));
+    const { colorTheme, ...automatic } = prefs;
+    localStorage.setItem(
+      "rhine-settings",
+      JSON.stringify(prefs.themeChosen ? prefs : automatic),
+    );
   } catch {}
   configureAudio();
 }
@@ -974,6 +981,7 @@ document.addEventListener("click", (e) => {
   if (themeButton) {
     prefs.colorTheme =
       themeButton.dataset.colorTheme === "dark" ? "dark" : "light";
+    prefs.themeChosen = true;
     savePrefs();
     return;
   }
