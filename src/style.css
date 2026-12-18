@@ -1,31 +1,4 @@
-@font-face {
-  font-family: "MiSans";
-  src: url("/fonts/MiSans-Light.woff2") format("woff2");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "MiSans";
-  src: url("/fonts/MiSans-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "MiSans";
-  src: url("/fonts/MiSans-Demibold.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "MiSans";
-  src: url("/fonts/MiSans-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+@import "./fonts.css";
 * {
   box-sizing: border-box;
 }
@@ -736,6 +709,9 @@ button {
 .back-button:hover {
   color: #946b3c;
 }
+[data-visit-stock="true"][data-layout="desktop"] .back-button {
+  top: 239px;
+}
 .object-caption {
   position: absolute;
   left: 60px;
@@ -857,6 +833,9 @@ button {
   transform-origin: left center;
   pointer-events: none;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reduce-surfaces .tab-indicator {
+  transition: none;
 }
 .tab-panel {
   height: 189px;
@@ -1018,7 +997,9 @@ button {
   box-shadow: 0 26px 95px #63513a20;
   border: 1px solid #f7f5ee;
   position: relative;
-  padding: 35px 53px;
+  /* Top inset lives on the sticky .modal-top: padding here would peek out
+     above the bar while the panel scrolls. */
+  padding: 0 53px 35px;
 }
 .modal-top {
   display: flex;
@@ -1028,6 +1009,16 @@ button {
   letter-spacing: 1px;
   border-bottom: 1px solid #c2bdb1;
   padding-bottom: 20px;
+}
+/* Keep the dialog bar visible while tall panels (system settings on phones)
+   scroll: the close button must stay within reach. */
+.terminal-modal > .modal-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  /* Opaque on purpose: scrolling content must not show through under the bar. */
+  background: var(--theme-panel, #edebe4);
+  padding-top: 35px;
 }
 .modal-top button {
   font-size: 10px;
@@ -1297,6 +1288,12 @@ button {
 .settings-modal {
   width: 930px;
   height: 786px;
+  overflow: auto;
+}
+.settings-modal > .modal-bottom {
+  position: static;
+  margin-top: 32px;
+  gap: 20px;
 }
 .settings-modal h2 {
   font-size: 33px;
@@ -1368,13 +1365,122 @@ button {
   top: 4px;
   transition: transform 0.3s;
 }
-.settings-list input:checked + .toggle {
+.settings-list input:checked + .toggle,
+.motion-settings input:checked + .toggle {
   background: #565c46;
 }
-.settings-list input:checked + .toggle:after {
+.settings-list input:checked + .toggle:after,
+.motion-settings input:checked + .toggle:after {
   transform: translateX(26px);
 }
 .settings-list input:focus-visible + .toggle {
+  outline: 2px solid #a67d48;
+  outline-offset: 5px;
+}
+.motion-settings {
+  margin-top: 26px;
+  border-top: 1px solid #c1b8a7;
+}
+.motion-settings-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 0 12px;
+  border-bottom: 1px solid #d0c6b5;
+}
+.motion-settings-head > div {
+  flex: 1;
+}
+.motion-settings-head strong {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.8px;
+  font-weight: 400;
+}
+.motion-settings-head span {
+  display: block;
+  margin-top: 7px;
+  color: #938977;
+  font-size: 12px;
+}
+.motion-settings-head button {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #c9c1b2;
+  color: #6f695b;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.motion-settings-head button[aria-pressed="true"] {
+  background: #565c46;
+  border-color: #565c46;
+  color: #f5f2e9;
+}
+.motion-settings-head button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.motion-advanced {
+  border-top: 1px solid #c1b8a7;
+}
+.motion-advanced summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 15px 0;
+}
+.motion-advanced summary span {
+  margin-left: 16px;
+  font-size: 11px;
+  color: #807866;
+}
+.motion-groups {
+  padding-bottom: 4px;
+}
+.motion-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 18px 0 0;
+}
+.motion-settings legend {
+  padding: 0;
+  color: #8e826f;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.motion-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid #ded6c8;
+  cursor: pointer;
+  position: relative;
+}
+.motion-setting > div {
+  min-width: 0;
+}
+.motion-setting strong {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  font-weight: 400;
+}
+.motion-setting span {
+  display: block;
+  margin-top: 5px;
+  color: #938977;
+  font-size: 11px;
+}
+.motion-setting input {
+  position: absolute;
+  right: 0;
+  opacity: 0;
+  width: 60px;
+  height: 40px;
+  cursor: pointer;
+}
+.motion-setting input:focus-visible + .toggle {
   outline: 2px solid #a67d48;
   outline-offset: 5px;
 }
@@ -1440,13 +1546,22 @@ button {
 .loading {
   position: absolute;
   inset: 0;
-  background: #e8e5e1;
+  /* Match the viewport that supplies the foreground, including on reload. */
+  background-color: inherit;
+  --entry-muted: #54534b;
+  --entry-rule: #706e63;
+  --entry-track: #bab3a5;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   z-index: 50;
   transition: opacity 0.6s;
+}
+[data-dark-surface="true"] .loading {
+  --entry-muted: var(--theme-muted);
+  --entry-rule: var(--theme-muted);
+  --entry-track: var(--theme-line);
 }
 .loading.loaded {
   opacity: 0;
@@ -1460,16 +1575,17 @@ button {
 .loading-mark svg {
   width: 100%;
   height: 100%;
+  fill: currentColor;
 }
 .loading > span {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 2px;
-  color: #888277;
+  color: var(--entry-muted);
 }
 .loading > i {
   width: 180px;
   height: 1px;
-  background: #bab3a5;
+  background: var(--entry-track);
   position: relative;
   margin-top: 20px;
   overflow: hidden;
@@ -1479,11 +1595,11 @@ button {
   position: absolute;
   inset: 0;
   width: 60px;
-  background: #414639;
+  background: currentColor;
   animation: loading 1.3s ease-in-out infinite;
 }
 .error-state {
-  width: 700px;
+  width: min(700px, 90vw);
   text-align: center;
 }
 .error-state strong {
@@ -1492,7 +1608,7 @@ button {
 .error-state p {
   font-size: 18px;
   line-height: 2;
-  color: #7c7568;
+  color: var(--entry-muted);
 }
 .error-state button {
   margin-top: 30px;
@@ -1700,11 +1816,9 @@ button {
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  .loading > i:after {
-    animation: none;
-    width: 100%;
-  }
+.reduce-motion .loading > i:after {
+  animation: none;
+  width: 100%;
 }
 /* Reading sizes for the extended research workspace. */
 .metadata dt {
@@ -2046,8 +2160,11 @@ button {
   opacity: 0.35;
   cursor: wait;
 }
-.reduce-motion .viewer-parts,
-.reduce-motion .viewer-actions button,
+.model-viewer[data-motion-model="reduced"] .viewer-parts,
+.model-viewer[data-motion-model="reduced"] .viewer-actions button {
+  transition: none;
+}
+
 /* Use the same rolling engine as archive numbers, with quieter text blur. */
 #selected-title,
 #column-name,
@@ -2153,4 +2270,66 @@ button {
 [data-mode="archive"] .boot,
 [data-mode="detail"] .boot {
   visibility: hidden;
+}
+
+/* Source-frame annotation layout, confined to the opt-in opening. */
+[data-film="true"][data-mode="boot"] .file-title span { display: none; }
+[data-film="true"][data-mode="boot"] .file-title {
+  position: absolute;
+  top: 37px;
+  left: 3px;
+  font: 28px/32px "Rhine Novecento Bold", MiSans, sans-serif;
+  letter-spacing: 1.55px;
+  white-space: pre;
+}
+[data-film="true"][data-boot="array"] .file-title { left: 38px; letter-spacing: .25px; }
+[data-film="true"][data-mode="boot"] .callout-rule {
+  position: absolute;
+  inset: 129px 0 auto -28px;
+  margin: 0;
+  height: 2px;
+  transition: none;
+}
+[data-film="true"][data-mode="boot"] .callout-rule i { display:none; }
+[data-film="true"] #inspection-text {
+  font: 24px/26px "Rhine Novecento DemiBold", MiSans, sans-serif;
+  white-space: nowrap;
+}
+[data-film="true"] #inspection-text strong {
+  display: inline-block;
+  margin: 0 0 0 12px;
+  font: 24px/26px "Rhine Novecento Bold", MiSans, sans-serif;
+}
+[data-film="true"] #inspection-lines { stroke-width: 3.3; }
+[data-dark-surface="true"] [data-film="true"] #inspection-marks { fill: #ffe5b1; }
+[data-dark-surface="true"] [data-film="true"] #inspection-lines { stroke: #ffe5b1; }
+.film-finders { display: none; }
+[data-mode="boot"]:is([data-boot="select"], [data-boot="array"]) .film-finders:not([hidden]) {
+  display: block;
+  position: absolute;
+  left: -28px;
+  top: 1px;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  box-shadow: 0 94px, 360px 0, 360px 94px, -502px 0, -502px 94px, -862px 0, -862px 94px;
+}
+[data-film="true"][data-layout="opening"] #inspection-text {
+  left: 62.5%;
+  top: calc(50% - 41px);
+}
+[data-film="true"][data-layout="opening"] .archive-callout { top: calc(50% - 69px); }
+[data-film="true"][data-layout="opening"][data-opening-portrait="true"] #inspection-text {
+  left: 50%;
+  top: calc(50% + 400px);
+  transform: translateX(-50%) scale(1.5);
+}
+/* The rack shader already computes the four gate falloffs in Window space. */
+[data-visit-lighting="true"][data-mode="boot"]:is([data-boot="array"], [data-boot="select"]) .scene-atmosphere {
+  visibility: hidden;
+}
+[data-film="true"][data-mode="boot"][data-boot="inspect"] .scene-atmosphere {
+  background:
+    linear-gradient(180deg,rgba(var(--theme-paper-rgb),.64),transparent 31%),
+    radial-gradient(ellipse at 48% 56%, transparent 40%, rgba(var(--theme-paper-rgb), .65) 84%);
 }

@@ -1,16 +1,31 @@
+import { createRollingClock } from "./rolling-clock";
+import { filmEnabled } from "./film-enabled";
 import { InspectionOverlay } from "./inspection-overlay";
 import { DocumentDecryption } from "./document-decryption";
 import "./document-decryption.css";
 import "./decryption.css";
 import { escapeHtml } from "./html";
-import { normalizeQuality, qualityPresets, type QualityPreset, type RenderQuality } from "./render-quality";
+import {
+  normalizeQuality,
+  qualityPresets,
+  type QualityPreset,
+  type RenderQuality,
+} from "./render-quality";
 import { qualityMarkup, syncQualityUI } from "./quality-settings";
+import { superPerformanceQuality, wallpaperQuality } from "./wallpaper-quality";
 import "@kitlangton/rolling-number/styles.css";
 import "./style.css";
 import "./quality-settings.css";
 import "./cursor.css";
 import { setupCursor } from "./cursor";
-import { createRollingNumber, createRollingText } from "@kitlangton/rolling-number";
+import "./responsive.css";
+import { viewportLayout, openingLayout } from "./viewport-layout";
+import { assetUrl } from "./asset-url";
+import { initPwa, pwaSettingsMarkup } from "./pwa";
+import {
+  createRollingNumber,
+  createRollingText,
+} from "@kitlangton/rolling-number";
 import { ArchiveScene } from "./scene";
 import { ModelViewer } from "./model-viewer";
 import { ARTWORKS } from "./works";
@@ -26,6 +41,37 @@ import {
 } from "./data";
 import { TerminalAudio } from "./audio";
 import { audioSettingsMarkup } from "./audio-settings";
+import {
+  createMotionPreferences,
+  fullMotion,
+  motionEnabled,
+  motionPresetFor,
+  motionSettingsMarkup,
+  motionSummary,
+  reducedMotion,
+  type MotionKey,
+  type MotionPreset,
+  type StoredMotion,
+} from "./motion-preferences";
+import { StartupGate } from "./startup";
+import {
+  isWallpaper,
+  wallpaperHost,
+  wallpaperFrame,
+  type WallpaperProperties,
+} from "./wallpaper";
+import "./startup.css";
+import "./wallpaper.css";
+import { Workbench } from "./workbench";
+let workbench: Workbench | undefined;
+import { ArchivePlayground } from "./archive-playground";
+import { ARRAY_OPENING_END, openingShowsDetail } from "./wallpaper-opening";
+import { paintTheme, themeSettingsMarkup } from "./theme-ui";
+let playground: ArchivePlayground | undefined;
+import { WallpaperEffects } from "./wallpaper-effects";
+import { WallpaperBackground } from "./wallpaper-background";
+import { enableGamepad, isGamepadEvent, onInputDevice } from "./gamepad";
+let wallpaperEffects: WallpaperEffects | undefined;
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -39,7 +85,7 @@ $("#stage").innerHTML = `
   <nav class="system-nav" aria-label="系统导航">
     <button data-action="search"><span class="nav-glyph">⌕</span> ARCHIVE INDEX <span class="key">/</span></button>
     <button data-action="saved" aria-label="查看收藏档案" title="收藏档案">＋ SAVED <span id="saved-count">00</span></button>
-    <button data-action="settings" aria-label="系统设置" title="系统设置"><span class="settings-glyph">◷</span></button>
+    <button class="settings-button" data-action="settings" aria-label="系统设置" title="系统设置"><span class="settings-glyph" aria-hidden="true">◷</span><span class="settings-label">设置</span></button>
   </nav>
   <button id="skip" class="skip" data-action="skip">ENTER SYSTEM <span>↗</span></button>
   <section id="boot" class="boot" aria-label="系统启动">
@@ -49,7 +95,6 @@ $("#stage").innerHTML = `
     <div class="scan"><svg viewBox="0 0 1920 1080" aria-hidden="true"><g fill="none" stroke="#080a08" stroke-width="2" stroke-linecap="round"><path/><path stroke="#fff"/><path/><path/><path/><path/><circle class="orbit-dot" r="8" fill="#ed821b" stroke="none"/><circle class="orbit-dot" r="8" fill="#ed821b" stroke="none"/><circle class="scan-core" cx="960" cy="540" r="5" fill="#080a08" stroke="none"/></g></svg><span>PERMISSION AUTHORIZED</span></div>
     <div class="welcome"><div class="welcome-panel"></div><div class="welcome-heading">WELCOME TO</div><div class="welcome-company"><strong>ZHOUXU.TOP</strong><strong class="welcome-highlight" aria-hidden="true">ZHOUXU.TOP</strong></div><div class="welcome-database">PERSONAL ARCHIVE</div><div class="welcome-logo">${logo}</div></div>
   </section>
-  <div id="cinema-caption" class="cinema-caption"></div>
   <svg id="inspection-marks" viewBox="0 0 1920 1080" aria-hidden="true"><path id="inspection-lines"/><g id="inspection-corners"></g><circle id="inspection-point" r="1.8"/></svg>
   <div id="inspection-text" aria-hidden="true">CONFIDENTIALITY:<strong>GENERAL BUSINESS USE</strong></div>
   <section id="archive-ui" class="archive-ui" aria-label="档案选择">
@@ -66,7 +111,8 @@ $("#stage").innerHTML = `
     <article id="detail-content" class="detail-content"></article>
   </section>
   <div class="powered">POWERED BY <b>ZHOUXU</b><i></i></div>
-  <footer class="system-footer"><span><i class="status-light"></i> SESSION AUTHORIZED</span><span>ZHOUXU <i>／</i> <span id="clock">00:00:00</span></span><button data-action="replay" title="重播启动流程">REINITIALIZE ↗</button></footer>
+  <footer class="system-footer"><span><i class="status-light"></i> SESSION AUTHORIZED${isWallpaper ? '<button type="button" class="three-toggle" data-action="toggle-three" aria-pressed="true" title="卸载三维模型，保留 2D 界面">3D 开启</button>' : ""}</span><span>ZHOUXU <i>／</i> <span id="clock">00:00:00</span></span><button data-action="replay" title="重播启动流程">REINITIALIZE ↗</button></footer>
+  <div id="pwa-update-notice" class="pwa-update-notice" role="status" hidden><span>新版本已就绪</span><button data-pwa-action="update">更新并重启 ↻</button></div>
   <div id="modal-root"></div><div id="toast" class="toast" role="status"></div>
   <div id="loading" class="loading"><div class="loading-mark">${logo}</div><span>CONNECTING TO ZHOUXU.TOP</span><i></i></div>
 `;
@@ -76,6 +122,10 @@ $("#boot-background").insertAdjacentHTML(
   '<div class="boot-white"></div>',
 );
 const bootSequence = new BootSequence($("#stage"));
+$("#viewport").insertAdjacentHTML(
+  "beforeend",
+  '<button class="mobile-entry" data-action="skip">进入档案 <span>→</span></button>',
+);
 
 type Mode = "boot" | "archive" | "detail";
 let mode: Mode = "boot",
@@ -88,6 +138,10 @@ let modal: "search" | "saved" | "settings" | null = null,
   filter = "全部内容";
 let activeTab = "overview";
 const reviewParams = new URLSearchParams(location.search);
+if (filmEnabled) {
+  $("#stage").dataset.film = "true";
+  $(".archive-callout").insertAdjacentHTML("beforeend",'<i class="film-finders" aria-hidden="true"></i>');
+}
 let frozenTime =
   reviewParams.get("freeze") === "1"
     ? Number(reviewParams.get("time") ?? 0)
@@ -102,14 +156,19 @@ if (reviewParams.get("review") === "1") {
     )
       return;
     const t = Number(event.data.time);
-    if (!Number.isFinite(t) || t < 0 || t >= 35) return;
+    if (!Number.isFinite(t) || t < 0 || t >= (filmEnabled ? 36 : 35)) return;
     frozenTime = t;
     if (ready && mode !== "boot") setMode("boot");
   });
 }
 let toastTimer: ReturnType<typeof setTimeout>;
 let previousFocus: HTMLElement | null = null;
-const detailTransition = new SurfaceTransition($("#detail-ui"), undefined, 180, 180);
+const detailTransition = new SurfaceTransition(
+  $("#detail-ui"),
+  undefined,
+  180,
+  180,
+);
 const tabTransition = new ContentTransition();
 let modalTransition: SurfaceTransition | undefined;
 let modalClosing = false;
@@ -124,22 +183,59 @@ function readLocal<T>(key: string, fallback: T): T {
   }
 }
 const saved = new Set<string>(readLocal<string[]>("rhine-saved", []));
-const storedPrefs = readLocal<Partial<{ sound: boolean; music: boolean; soundVolume: number; musicVolume: number; reduced: boolean; quality: boolean; rendering: RenderQuality }>>("rhine-settings", {});
+const storedPrefs = readLocal<
+  Partial<{
+    sound: boolean;
+    music: boolean;
+    soundVolume: number;
+    musicVolume: number;
+    reduced: boolean;
+    quality: boolean;
+    rendering: RenderQuality;
+    superPerformance: boolean;
+    colorTheme: "light" | "dark";
+    motion: StoredMotion;
+    motionPreset: MotionPreset;
+  }>
+>("rhine-settings", {});
+const initialMotion = createMotionPreferences(
+  storedPrefs.motion,
+  storedPrefs.reduced ??
+    (storedPrefs.motion === undefined
+      ? matchMedia("(prefers-reduced-motion: reduce)").matches
+      : undefined),
+);
+const initialMotionPreset = motionPresetFor(initialMotion);
 const prefs = {
-  sound: true,
-  music: storedPrefs.sound ?? true,
-  soundVolume: .55,
-  musicVolume: .5,
-  reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
-  quality: true,
-  ...storedPrefs,
-  rendering: normalizeQuality(storedPrefs.rendering, storedPrefs.quality !== false),
+  sound: storedPrefs.sound ?? true,
+  music: storedPrefs.music ?? storedPrefs.sound ?? true,
+  soundVolume: storedPrefs.soundVolume ?? 0.55,
+  musicVolume: storedPrefs.musicVolume ?? 0.5,
+  motion: initialMotion,
+  motionPreset: initialMotionPreset,
+  quality: storedPrefs.quality ?? true,
+  superPerformance: storedPrefs.superPerformance ?? false,
+  rendering: normalizeQuality(
+    storedPrefs.rendering,
+    storedPrefs.quality !== false,
+  ),
+  colorTheme:
+    storedPrefs.colorTheme === "dark" || storedPrefs.colorTheme === "light"
+      ? storedPrefs.colorTheme
+      : new Date().getHours() >= 20
+        ? "dark"
+        : "light",
 };
+const motionActive = (key: MotionKey) => motionEnabled(prefs.motion, key);
+const motionIsReduced = () =>
+  Object.values(prefs.motion).every((value) => !value);
+paintTheme(prefs.colorTheme === "dark" ? 1 : 0);
 const rollingMotion = {
   duration: 460,
   motionBlur: true,
-  animated: !prefs.reduced,
+  animated: motionActive("rollingNumbers"),
 };
+const updateFooterClock = createRollingClock($("#clock"));
 const numberOptions = {
   ...rollingMotion,
   locales: "en-US",
@@ -160,6 +256,7 @@ const codeOptions = {
 };
 const textOptions = {
   ...rollingMotion,
+  animated: motionActive("rollingText"),
   transition: "direct" as const,
   stagger: "none" as const,
 };
@@ -171,7 +268,10 @@ const columnTitle = createRollingText($("#column-name"), {
   ...textOptions,
   text: $("#column-name").textContent ?? "",
 });
-const hoverTitle = createRollingText($("#hover-title"), { ...textOptions, text: "" });
+const hoverTitle = createRollingText($("#hover-title"), {
+  ...textOptions,
+  text: "",
+});
 const categoryTitle = createRollingText($("#archive-category"), {
   ...textOptions,
   text: $("#archive-category").textContent ?? "",
@@ -180,13 +280,54 @@ const clearanceTitle = createRollingText($("#selected-clearance"), {
   ...textOptions,
   text: $("#selected-clearance").textContent ?? "",
 });
-const rollingTitles = [selectionTitle, columnTitle, hoverTitle, categoryTitle, clearanceTitle];
+const rollingTitles = [
+  selectionTitle,
+  columnTitle,
+  hoverTitle,
+  categoryTitle,
+  clearanceTitle,
+];
 const selectedCode = createRollingNumber($("#selected-code"), codeOptions);
 const hoverCode = createRollingNumber($("#hover-code"), codeOptions);
 const audio = new TerminalAudio();
-audio.configure(prefs);
-let audioPreview = false, audioPreviewRequest = 0;
-let scene: ArchiveScene;
+let musicSuppressed = false;
+function configureAudio() {
+  audio.configure({ ...prefs, music: prefs.music && !musicSuppressed });
+}
+configureAudio();
+const reviewEntry =
+  reviewParams.has("scene") ||
+  reviewParams.has("time") ||
+  reviewParams.get("review") === "1";
+let started = false;
+const loading = $("#loading");
+// The entry screen uses the actual viewport, including portrait phones; the
+// reference animation still uses its calibrated 1920 x 1080 stage.
+$("#viewport").append(loading);
+$("#stage").inert = true;
+$(".mobile-entry").inert = true;
+const entry =
+  !isWallpaper && !reviewEntry && (prefs.sound || prefs.music)
+    ? new StartupGate({
+        root: loading,
+        unlock: () => audio.unlock(),
+        cancel: () => audio.cancelEntry(),
+        start: (silent) => completeStartup(silent),
+      })
+    : undefined;
+if (entry) {
+  audio.holdForEntry();
+  if (prefs.music)
+    void audio.prepareMusic().catch(() => {
+      /* Entry offers retry. */
+    });
+}
+let audioPreview = false,
+  audioPreviewRequest = 0;
+let scene: ArchiveScene | undefined;
+let threeState: "on" | "closing" | "off" | "loading" = "on";
+let resumeCell: { lane: number; row: number } | undefined;
+let resumeSelection = -1;
 let viewer: ModelViewer | undefined;
 const accessLog: { id: string; time: string }[] = [];
 const columnMemory = archiveColumns.map((_, lane) => columnFiles(lane)[0]);
@@ -200,88 +341,224 @@ function saveAudioPrefs() {
   try {
     localStorage.setItem("rhine-settings", JSON.stringify(prefs));
   } catch {}
-  audio.configure(prefs);
+  configureAudio();
+}
+function superPerformanceEnabled() {
+  return isWallpaper
+    ? wallpaperHost()?.properties.superperformance?.value === true
+    : prefs.superPerformance;
+}
+function effectiveRenderQuality() {
+  return superPerformanceEnabled() ? superPerformanceQuality : prefs.rendering;
 }
 function savePrefs() {
   saveAudioPrefs();
-  if (prefs.reduced) {
-    rollingTitles.forEach(title => title.finish());
+  if (!motionActive("rollingText"))
+    rollingTitles.forEach((title) => title.finish());
+  if (!motionActive("rollingNumbers"))
+    [fileCounter, columnCounter, selectedCode, hoverCode].forEach((counter) =>
+      counter.finish(),
+    );
+  if (!motionActive("surfaceTransitions")) {
     detailTransition.finish();
     modalTransition?.finish();
-    tabTransition.cancel();
+    tabTransition.finish();
     bookmarkFeedback?.cancel();
   }
-  scene?.setReduced(prefs.reduced);
-  scene?.setQuality(prefs.rendering);
-  viewer?.setQuality(prefs.rendering);
+  scene?.setMotion(prefs.motion);
+  scene?.setTheme(
+    prefs.colorTheme === "dark",
+    !motionActive("surfaceTransitions") || !started,
+  );
+  document
+    .querySelectorAll<HTMLElement>("[data-color-theme]")
+    .forEach((button) =>
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.colorTheme === prefs.colorTheme),
+      ),
+    );
+  scene?.setSuperPerformance(superPerformanceEnabled());
+  viewer?.setSuperPerformance(superPerformanceEnabled());
+  scene?.setQuality(effectiveRenderQuality());
+  viewer?.setQuality(effectiveRenderQuality());
+  viewer?.setMotion(prefs.motion);
   syncQualityUI(prefs.rendering);
   updateQualitySummary();
-  fileCounter.update({ animated: !prefs.reduced && mode === "archive" });
-  rollingTitles.forEach(title => title.update({ animated: !prefs.reduced && mode === "archive" }));
-  columnCounter.update({ animated: !prefs.reduced && mode === "archive" });
-  selectedCode.update({ animated: !prefs.reduced && mode === "archive" });
-  hoverCode.update({ animated: !prefs.reduced && mode === "archive" });
-  $("#stage").classList.toggle("reduce-motion", prefs.reduced);
+  fileCounter.update({
+    animated: motionActive("rollingNumbers") && mode === "archive",
+  });
+  rollingTitles.forEach((title) =>
+    title.update({
+      animated: motionActive("rollingText") && mode === "archive",
+    }),
+  );
+  columnCounter.update({
+    animated: motionActive("rollingNumbers") && mode === "archive",
+  });
+  selectedCode.update({
+    animated: motionActive("rollingNumbers") && mode === "archive",
+  });
+  hoverCode.update({
+    animated: motionActive("rollingNumbers") && mode === "archive",
+  });
+  $("#stage").classList.toggle("reduce-motion", motionIsReduced());
+  $("#stage").classList.toggle(
+    "reduce-surfaces",
+    !motionActive("surfaceTransitions"),
+  );
+  workbench?.setMotion(prefs.motion);
+  updateFooterClock(new Date(), motionActive("rollingNumbers"));
+  syncWallpaperBackground();
 }
+let previousLayout = "";
 function fit() {
-  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
-  $("#stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  const stage = $("#stage");
+  const viewport = $("#viewport");
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const reference =
+    reviewParams.has("time") || reviewParams.get("review") === "1";
+  const { width, height, scale, kind } =
+    mode === "boot" && !reference
+      ? openingLayout(viewport.clientWidth, viewport.clientHeight)
+      : viewportLayout(
+          viewport.clientWidth,
+          viewport.clientHeight,
+          coarse,
+          mode === "boot",
+        );
+  stage.style.width = `${width}px`;
+  stage.style.height = `${height}px`;
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  stage.dataset.layout = kind;
+  stage.dataset.touch = String(coarse);
+  viewport.dataset.mobileBoot = String(
+    mode === "boot" && !reference && (coarse || viewport.clientWidth < 1100),
+  );
+  stage.style.setProperty("--stage-scale", String(scale));
+  stage.style.setProperty("--opening-width", `${width}px`);
+  stage.style.setProperty("--opening-height", `${height}px`);
+  stage.style.setProperty(
+    "--opening-scan-scale",
+    String(Math.min(1, width / 1920)),
+  );
+  stage.dataset.openingPortrait = String(width < height);
+  // The software keyboard resizes dialogs without recomposing the 3D scene.
+  const visible = window.visualViewport;
+  const stageTop = (viewport.clientHeight - height * scale) / 2;
+  stage.style.setProperty(
+    "--modal-top",
+    `${Math.max(0, (visible?.offsetTop ?? 0) - stageTop) / scale}px`,
+  );
+  stage.style.setProperty(
+    "--modal-height",
+    `${Math.min(height, (visible?.height ?? viewport.clientHeight) / scale)}px`,
+  );
   $("#viewport").style.setProperty("--scale", String(scale));
-  scene?.resize();
-  viewer?.resize();
+  const marks = document.querySelector("#inspection-marks");
+  marks?.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const layoutKey = JSON.stringify([
+    width,
+    height,
+    scale,
+    kind,
+    devicePixelRatio,
+  ]);
+  if (layoutKey !== previousLayout) {
+    previousLayout = layoutKey;
+    scene?.resize();
+    viewer?.resize();
+  }
   updateQualitySummary();
+  // Re-measure line covers and tab underline after wrapping changes.
+  requestAnimationFrame(() => {
+    documentDecryption.refresh();
+    const tab = document.querySelector<HTMLElement>(
+      ".detail-tabs button.active",
+    );
+    const indicator = document.querySelector<HTMLElement>(".tab-indicator");
+    if (tab && indicator)
+      indicator.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+  });
 }
 window.addEventListener("resize", fit);
+window.visualViewport?.addEventListener("resize", fit);
+window.visualViewport?.addEventListener("scroll", fit);
+matchMedia("(pointer: coarse)").addEventListener("change", fit);
 fit();
 $("#file-ticks").innerHTML = columnFiles(fileLocation(selected).lane)
-  .map(
-    (index) => `<button data-select="${index}"></button>`,
-  )
+  .map((index) => `<button data-select="${index}"></button>`)
   .join("");
-const fileTicks = [...$("#file-ticks").querySelectorAll<HTMLButtonElement>("button")];
+const fileTicks = [
+  ...$("#file-ticks").querySelectorAll<HTMLButtonElement>("button"),
+];
 
 function setMode(next: Mode) {
+  if (workbench?.enabled && next === "detail") next = "archive";
   const previousMode = mode;
-  rollingTitles.forEach(title => title.update({ animated: !prefs.reduced && next === "archive" }));
+  rollingTitles.forEach((title) =>
+    title.update({
+      animated: motionActive("rollingText") && next === "archive",
+    }),
+  );
   if (next !== "archive") {
-    rollingTitles.forEach(title => title.finish());
+    rollingTitles.forEach((title) => title.finish());
     hoverCode.finish();
     $("#hover-label").hidden = true;
   }
   if (next === "detail" && mode !== "detail") recordAccess();
   mode = next;
+  syncWallpaperBackground();
   audio.setScene(next);
   if (next !== "boot" && audioPreview) {
     audioPreview = false;
     audioPreviewRequest++;
-    audio.configure(prefs);
+    configureAudio();
   }
   $("#stage").dataset.mode = next;
+  workbench?.syncVisibility();
+  if (previousMode !== next) fit();
   $("#boot").inert = next !== "boot";
   $("#boot").setAttribute("aria-hidden", String(next !== "boot"));
-  $("#archive-ui").inert = next !== "archive" || Boolean(modal);
-  $("#archive-ui").setAttribute("aria-hidden", String(next !== "archive"));
+  $("#archive-ui").inert =
+    next !== "archive" || Boolean(modal) || Boolean(workbench?.enabled);
+  $("#archive-ui").setAttribute(
+    "aria-hidden",
+    String(next !== "archive" || Boolean(workbench?.enabled)),
+  );
   $(".system-nav").inert = next === "boot" || Boolean(modal);
   $(".system-footer").inert = next === "boot" || Boolean(modal);
   if (next === "detail") {
-    if (previousMode !== "detail") detailTransition.show(prefs.reduced);
-  } else if (previousMode === "detail" || (next === "boot" && !$("#detail-ui").hidden)) {
+    if (previousMode !== "detail")
+      detailTransition.show(!motionActive("surfaceTransitions"));
+  } else if (
+    previousMode === "detail" ||
+    (next === "boot" && !$("#detail-ui").hidden)
+  ) {
     pendingDetailFocus = false;
     tabTransition.cancel();
-    detailTransition.hide(prefs.reduced || next === "boot");
-    if (!modal && next === "archive") $(".read-file").focus({ preventScroll: true });
+    detailTransition.hide(
+      !motionActive("surfaceTransitions") || next === "boot",
+    );
+    if (!modal && next === "archive")
+      $(".read-file").focus({ preventScroll: true });
   }
   $("#detail-ui").inert = next !== "detail" || Boolean(modal);
   scene?.setMode(next === "boot" ? "hidden" : next);
   if (next !== "boot") {
     bootSequence.reset();
+    if (filmEnabled) $(".callout-rule").style.removeProperty("transform");
     $(".file-title").firstChild!.textContent = "FILE NUMBER: ";
     $("#stage").dataset.boot = "done";
-    $("#cinema-caption").textContent = "";
   }
   if (next === "detail" && previousMode !== "detail") {
     renderDetail();
     pendingDetailFocus = true;
+    if (!scene) {
+      $("#detail-content").style.opacity = "1";
+      $("#detail-content").style.translate = "0 0";
+      $("#detail-content").inert = false;
+    }
   }
 }
 function select(index: number, navigation?: ArchiveNavigation) {
@@ -291,8 +568,12 @@ function select(index: number, navigation?: ArchiveNavigation) {
   activeTab = "overview";
   scene?.select(selected, navigation);
   updateSelection(navigation);
-  const columnMove = navigation && "axis" in navigation && navigation.axis === "lane";
-  audio.play(columnMove ? "column" : "tick", columnMove ? navigation.direction * .45 : 0);
+  const columnMove =
+    navigation && "axis" in navigation && navigation.axis === "lane";
+  audio.play(
+    columnMove ? "column" : "tick",
+    columnMove ? navigation.direction * 0.45 : 0,
+  );
 }
 function stepFile(direction: number) {
   const files = columnFiles(fileLocation(selected).lane);
@@ -311,9 +592,18 @@ function updateSelection(navigation?: ArchiveNavigation) {
   const r = records[selected];
   const { lane } = fileLocation(selected);
   const files = columnFiles(lane);
-  selectionTitle.update({ text: r.title, animated: !prefs.reduced && mode === "archive" });
-  clearanceTitle.update({ text: r.clearance, animated: !prefs.reduced && mode === "archive" });
-  categoryTitle.update({ text: r.category, animated: !prefs.reduced && mode === "archive" });
+  selectionTitle.update({
+    text: r.title,
+    animated: motionActive("rollingText") && mode === "archive",
+  });
+  clearanceTitle.update({
+    text: r.clearance,
+    animated: motionActive("rollingText") && mode === "archive",
+  });
+  categoryTitle.update({
+    text: r.category,
+    animated: motionActive("rollingText") && mode === "archive",
+  });
   const direction =
     navigation && "axis" in navigation
       ? navigation.direction > 0
@@ -322,12 +612,12 @@ function updateSelection(navigation?: ArchiveNavigation) {
       : "auto";
   selectedCode.update({
     value: Number(r.id.slice(2)),
-    animated: !prefs.reduced && mode === "archive",
+    animated: motionActive("rollingNumbers") && mode === "archive",
     direction,
   });
   fileCounter.update({
     value: files.indexOf(selected) + 1,
-    animated: !prefs.reduced && mode === "archive",
+    animated: motionActive("rollingNumbers") && mode === "archive",
     direction:
       navigation && "axis" in navigation && navigation.axis === "row"
         ? direction
@@ -336,17 +626,21 @@ function updateSelection(navigation?: ArchiveNavigation) {
   $(".count-total").textContent = String(files.length).padStart(2, "0");
   columnCounter.update({
     value: lane + 1,
-    animated: !prefs.reduced && mode === "archive",
+    animated: motionActive("rollingNumbers") && mode === "archive",
     direction:
       navigation && "axis" in navigation && navigation.axis === "lane"
         ? direction
         : "auto",
   });
-  columnTitle.update({ text: archiveColumns[lane], animated: !prefs.reduced && mode === "archive" });
+  columnTitle.update({
+    text: archiveColumns[lane],
+    animated: motionActive("rollingText") && mode === "archive",
+  });
   $<HTMLButtonElement>('[data-action="column-prev"]').disabled = false;
   $<HTMLButtonElement>('[data-action="column-next"]').disabled = false;
   fileTicks.forEach((button, slot) => {
-    const index = files[slot], record = records[index];
+    const index = files[slot],
+      record = records[index];
     button.dataset.select = String(index);
     button.setAttribute("aria-label", `选择档案 ${record.id} ${record.title}`);
     button.title = `${record.id} · ${record.title}`;
@@ -363,9 +657,9 @@ function replayBootAfterModal(forcePreview: boolean) {
   bootStart = performance.now() / 1000 - 1.76;
   frozenTime = null;
   lastStep = "";
-  setMode(prefs.reduced && !forcePreview ? "archive" : "boot");
+  setMode(!motionActive("boot") && !forcePreview ? "archive" : "boot");
   audio.restartBoot();
-  scene.select(0);
+  scene?.select(0);
   selected = 0;
   updateSelection();
   if (!forcePreview) audio.play("ui-tick");
@@ -387,14 +681,17 @@ function toggleSaved() {
   $("#saved-count").textContent = String(saved.size).padStart(2, "0");
   const button = $<HTMLButtonElement>('[data-action="bookmark"]');
   const added = saved.has(id);
-  button.firstChild!.textContent = added ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE";
+  button.firstChild!.textContent = added
+    ? "− REMOVE FROM SAVED"
+    : "＋ SAVE ARCHIVE";
   button.querySelector("span")!.textContent = added ? "已收藏" : "收藏档案";
   button.setAttribute("aria-pressed", String(added));
   bookmarkFeedback?.cancel();
-  if (!prefs.reduced) bookmarkFeedback = button.animate(
-    [{ backgroundColor: "#67634c" }, { backgroundColor: "#252820" }],
-    { duration: 220, easing: "ease-out" },
-  );
+  if (motionActive("surfaceTransitions"))
+    bookmarkFeedback = button.animate(
+      [{ backgroundColor: "#67634c" }, { backgroundColor: "#252820" }],
+      { duration: 220, easing: "ease-out" },
+    );
   audio.play("confirm");
   notify(saved.has(id) ? "档案已加入收藏" : "已取消收藏");
 }
@@ -411,11 +708,19 @@ function renderDetail() {
   <dl class="metadata"><div><dt>SECTION / 分区</dt><dd>${escapeHtml(r.department)}</dd></div><div><dt>UPDATED / 更新状态</dt><dd>${escapeHtml(r.date)}</dd></div><div><dt>AUTHOR / 档案作者</dt><dd>${escapeHtml(r.lead)}</dd></div><div><dt>STATUS / 状态</dt><dd><i></i>${r.clearance === "RESTRICTED" ? "目录访问" : "已归档 · 可读取"}</dd></div></dl>
   <div class="detail-tabs" role="tablist"><button id="tab-overview" class="active" role="tab" aria-controls="tab-panel" aria-selected="true" data-tab="overview">01 <span>概述</span></button><button id="tab-notes" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="notes">02 <span>详细内容</span></button><button id="tab-history" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="history">03 <span>访问日志</span></button><i class="tab-indicator" aria-hidden="true"></i></div>
   <div id="tab-panel" class="tab-panel" role="tabpanel">${overview()}</div>
-  <div class="detail-actions"><div class="detail-actions-main"><button class="solid-button" data-action="bookmark">${saved.has(r.id) ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE"}<span>${saved.has(r.id) ? "已收藏" : "收藏档案"}</span></button>${art ? `<a class="export-button download-button" href="${art.src}" download="${escapeHtml(art.title)}${artExt}" aria-label="下载 ${escapeHtml(art.title)} 原图">下载原图 <span>↓</span></a>` : ""}</div><a class="export-button" href="/archives/ZHOUXU-${r.id}.txt" download="ZHOUXU-${r.id}.txt" aria-label="导出 ${r.id} 档案">EXPORT <span>↓</span></a></div>
+  <div class="detail-actions"><div class="detail-actions-main"><button class="solid-button" data-action="bookmark">${saved.has(r.id) ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE"}<span>${saved.has(r.id) ? "已收藏" : "收藏档案"}</span></button>${art ? `<a class="export-button download-button" href="${art.src}" download="${escapeHtml(art.title)}${artExt}" aria-label="下载 ${escapeHtml(art.title)} 原图">下载原图 <span>↓</span></a>` : ""}</div><a class="export-button" href="${assetUrl(`archives/ZHOUXU-${r.id}.txt`)}" download="ZHOUXU-${r.id}.txt" aria-label="导出 ${r.id} 档案">EXPORT <span>↓</span></a></div>
   <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button><span>${String(selected + 1).padStart(3, "0")} / ${String(records.length).padStart(3, "0")}</span></div>`;
   $("#detail-content").setAttribute("tabindex", "-1");
-  $('[data-action="bookmark"]').setAttribute("aria-pressed", String(saved.has(r.id)));
-  documentDecryption.reset($("#detail-content"), prefs.reduced || scene.decryptionFrame.phase === "clear");
+  $('[data-action="bookmark"]').setAttribute(
+    "aria-pressed",
+    String(saved.has(r.id)),
+  );
+  documentDecryption.reset(
+    $("#detail-content"),
+    !motionActive("documentReveal") ||
+      !scene ||
+      scene.decryptionFrame.phase === "clear",
+  );
   setTab(activeTab, false);
 }
 function overview() {
@@ -433,7 +738,8 @@ function setTab(tab: string, sound = true) {
   const r = records[selected];
   const tabButton = $<HTMLButtonElement>(`[data-tab="${tab}"]`);
   const indicator = $(".tab-indicator");
-  indicator.style.transition = sound ? "" : "none";
+  indicator.style.transition =
+    sound && motionActive("surfaceTransitions") ? "" : "none";
   indicator.style.transform = `translateX(${tabButton.offsetLeft}px) scaleX(${tabButton.offsetWidth})`;
   $("#tab-panel").setAttribute("aria-labelledby", tabButton.id);
   $("#tab-panel").innerHTML =
@@ -454,7 +760,7 @@ function setTab(tab: string, sound = true) {
   $("#tab-panel").scrollTop = 0;
   documentDecryption.refresh();
   if (sound) {
-    tabTransition.reveal($("#tab-panel"), prefs.reduced);
+    tabTransition.reveal($("#tab-panel"), !motionActive("surfaceTransitions"));
     audio.play("ui-tick");
   }
 }
@@ -470,7 +776,10 @@ function openModal(kind: NonNullable<typeof modal>) {
   if (!modal) {
     previousFocus = document.activeElement as HTMLElement;
     modalSiblings = [...$("#stage").children]
-      .filter((node): node is HTMLElement => node instanceof HTMLElement && node.id !== "modal-root")
+      .filter(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.id !== "modal-root",
+      )
       .map((node) => ({ node, inert: node.inert }));
     modalSiblings.forEach(({ node }) => (node.inert = true));
   }
@@ -489,14 +798,14 @@ function closeModal(afterClose?: () => void) {
   if (modalClosing) return;
   modalClosing = true;
   audio.play("page-close");
-  modalTransition!.hide(prefs.reduced, () => {
+  modalTransition!.hide(!motionActive("surfaceTransitions"), () => {
     modal = null;
     modalClosing = false;
     $("#modal-root").replaceChildren();
     modalTransition = undefined;
     modalSiblings.forEach(({ node, inert }) => (node.inert = inert));
     modalSiblings = [];
-    $("#archive-ui").inert = mode !== "archive";
+    $("#archive-ui").inert = mode !== "archive" || Boolean(workbench?.enabled);
     $("#detail-ui").inert = mode !== "detail";
     previousFocus?.focus({ preventScroll: true });
     afterClose?.();
@@ -510,7 +819,7 @@ function renderModal() {
   const backdrop = $(".modal-backdrop");
   backdrop.hidden = true;
   modalTransition = new SurfaceTransition(backdrop, $(".terminal-modal"));
-  modalTransition.show(prefs.reduced);
+  modalTransition.show(!motionActive("surfaceTransitions"));
   if (modal === "settings") updateQualitySummary();
   if (modal !== "settings") {
     renderResults();
@@ -519,7 +828,8 @@ function renderModal() {
     });
   } else
     requestAnimationFrame(() => {
-      if (backdrop.isConnected && !modalClosing) $('[data-action="close-modal"]').focus();
+      if (backdrop.isConnected && !modalClosing)
+        $('[data-action="close-modal"]').focus();
     });
   $("#modal-root")
     .querySelector(".modal-backdrop")
@@ -551,25 +861,44 @@ function renderResults() {
 }
 function updateQualitySummary() {
   const summary = document.querySelector("#quality-summary");
-  if (!summary || !scene) return;
+  if (!summary) return;
+  if (!scene) {
+    summary.textContent = "3D 已关闭 · 三维模型与渲染资源已释放";
+    return;
+  }
   const canvas = scene.renderer.domElement;
-  const metrics = JSON.parse(canvas.parentElement?.dataset.renderQuality ?? "{}");
-  summary.textContent = `实际渲染 ${canvas.width} × ${canvas.height} · ${prefs.rendering.antialias === "smaa" ? "SMAA" : "原始抗锯齿"} · 纹理 ${metrics.anisotropy ?? 1}×${metrics.limited ? " · 已达到缓冲上限" : ""}`;
+  const metrics = JSON.parse(
+    canvas.parentElement?.dataset.renderQuality ?? "{}",
+  );
+  summary.textContent = `${superPerformanceEnabled() ? "超级性能模式已启用 · 画质设置暂被覆盖，关闭后恢复 · " : ""}实际渲染 ${canvas.width} × ${canvas.height} · ${effectiveRenderQuality().antialias === "smaa" ? "SMAA" : "原始抗锯齿"} · 纹理 ${metrics.anisotropy ?? 1}×${metrics.limited ? " · 已达到缓冲上限" : ""}`;
+}
+function motionPreferenceNoteMarkup() {
+  const preset = prefs.motionPreset;
+  const allEnabled = Object.values(prefs.motion).every(Boolean);
+  return `<div id="motion-preference-note" class="motion-preference-note"><p>${motionSummary(prefs.motion)}</p><span>预设：${preset === "full" ? "完整动画" : preset === "reduced" ? "减少动画" : "自定义"} · 选择会保存在本站</span>${allEnabled ? "" : '<button data-action="enable-motion">启用完整动画并重播 ↻</button>'}</div>`;
 }
 function settingsMarkup() {
-  return `<h2>SYSTEM SETTINGS<small>终端偏好设置</small></h2><p class="settings-intro">ZHOUXU <span>·</span> SESSION AUTHORIZED</p><div class="settings-list">${audioSettingsMarkup(prefs)}<label><div><strong>REDUCED MOTION</strong><span>减少镜头移动和过渡动效</span></div><input type="checkbox" data-pref="reduced" ${prefs.reduced ? "checked" : ""}/><i class="toggle"></i></label></div>${qualityMarkup(prefs.rendering)}<div class="settings-shortcuts"><span>KEYBOARD CONTROLS</span><p><kbd>←</kbd><kbd>→</kbd> 切列 <kbd>↑</kbd><kbd>↓</kbd> 选档 <kbd>ENTER</kbd> 读取 <kbd>/</kbd> 检索 <kbd>ESC</kbd> 返回</p></div><div class="settings-bottom"><button data-action="fullscreen">FULLSCREEN <span>↗</span></button><button data-action="restart">REINITIALIZE SYSTEM <span>↻</span></button></div><div class="modal-bottom"><span>ANALYSIS OS / 1.0 · 使用 MiSans 字体（小米） <a href="/fonts/MiSans-license.pdf" target="_blank" rel="noopener">字体许可</a></span><span>POWERED BY ZHOUXU</span></div>`;
+  return `<h2>SYSTEM SETTINGS<small>终端偏好设置</small></h2><p class="settings-intro">ZHOUXU <span>·</span> SESSION AUTHORIZED</p>${isWallpaper ? '<p class="wallpaper-settings-note">每次启动都会读取 Wallpaper Engine 中的设置。在此修改仅对当前运行生效，无法持久保存；如需保留，请在 Wallpaper Engine 的壁纸属性中调整。</p>' : ""}<div class="settings-list">${themeSettingsMarkup(prefs.colorTheme === "dark")}${!isWallpaper ? `<label><div><strong>SUPER PERFORMANCE</strong><span>降低三维画质和渲染分辨率，保留完整动效；关闭后恢复原画质</span></div><input type="checkbox" data-pref="superPerformance" ${prefs.superPerformance ? "checked" : ""}/><i class="toggle"></i></label>` : ""}${workbench?.settingsMarkup() ?? ""}${audioSettingsMarkup(prefs)}</div>${motionPreferenceNoteMarkup()}${motionSettingsMarkup(prefs.motion, prefs.motionPreset)}${qualityMarkup(prefs.rendering)}${pwaSettingsMarkup()}<div class="settings-shortcuts">${isWallpaper ? "<span>DESKTOP CONTROLS</span><p>拖动阵列或点击界面按钮浏览档案。桌面模式下，方向键与滚轮可能无法传入壁纸。</p>" : "<span>KEYBOARD CONTROLS</span><p><kbd>←</kbd><kbd>→</kbd> 切列 <kbd>↑</kbd><kbd>↓</kbd> 选档 <kbd>ENTER</kbd> 读取 <kbd>/</kbd> 检索 <kbd>ESC</kbd> 返回</p>"}</div><div class="settings-bottom">${!isWallpaper && document.fullscreenEnabled ? '<button data-action="fullscreen">FULLSCREEN <span>↗</span></button>' : ""}<button data-action="restart">REINITIALIZE SYSTEM <span>↻</span></button></div><div class="modal-bottom"><span>ANALYSIS OS / 1.0 · 使用 MiSans 字体（小米） <a href="${assetUrl("fonts/MiSans-license.pdf")}" target="_blank" rel="noopener">字体许可</a></span><span>POWERED BY ZHOUXU</span></div>`;
 }
 
 document.addEventListener("input", (e) => {
   const slider = e.target as HTMLInputElement;
   if (slider.dataset.quality) {
-    const output = document.querySelector<HTMLOutputElement>(`[data-quality-output="${slider.dataset.quality}"]`);
+    const output = document.querySelector<HTMLOutputElement>(
+      `[data-quality-output="${slider.dataset.quality}"]`,
+    );
     if (output) output.value = `${slider.value}%`;
   }
   const volume = e.target as HTMLInputElement;
-  if (volume.dataset.volume === "musicVolume" || volume.dataset.volume === "soundVolume") {
+  if (
+    volume.dataset.volume === "musicVolume" ||
+    volume.dataset.volume === "soundVolume"
+  ) {
     prefs[volume.dataset.volume] = Number(volume.value) / 100;
-    volume.closest("label")?.querySelector("output")?.replaceChildren(`${volume.value}%`);
+    volume
+      .closest("label")
+      ?.querySelector("output")
+      ?.replaceChildren(`${volume.value}%`);
     saveAudioPrefs();
   }
   if ((e.target as HTMLElement).id === "archive-search") {
@@ -584,20 +913,91 @@ document.addEventListener("change", (e) => {
     savePrefs();
   } else if (el.dataset.quality) {
     const key = el.dataset.quality as keyof RenderQuality;
-    prefs.rendering = normalizeQuality({ ...prefs.rendering, [key]: key === "antialias" ? el.value : Number(el.value) });
+    prefs.rendering = normalizeQuality({
+      ...prefs.rendering,
+      [key]: key === "antialias" ? el.value : Number(el.value),
+    });
     savePrefs();
   }
   if (el.dataset.pref) {
     const key = el.dataset.pref;
-    if (key === "sound" || key === "music" || key === "reduced" || key === "quality") prefs[key] = el.checked;
-    if (key === "sound" || key === "music") saveAudioPrefs(); else savePrefs();
+    if (
+      key === "sound" ||
+      key === "music" ||
+      key === "quality" ||
+      key === "superPerformance"
+    )
+      prefs[key] = el.checked;
+    if (key === "sound" || key === "music") saveAudioPrefs();
+    else savePrefs();
+    audio.play("confirm");
+  }
+  if (el.dataset.motion) {
+    const key = el.dataset.motion as MotionKey;
+    prefs.motion[key] = el.checked;
+    prefs.motionPreset = motionPresetFor(prefs.motion);
+    savePrefs();
+    const motionRoot = $("#motion-settings");
+    const advancedOpen =
+      motionRoot.querySelector<HTMLDetailsElement>(".motion-advanced")?.open ??
+      false;
+    const settingsPanel = motionRoot.closest<HTMLElement>(".settings-modal");
+    const scrollTop = settingsPanel?.scrollTop ?? 0;
+    motionRoot.outerHTML = motionSettingsMarkup(
+      prefs.motion,
+      prefs.motionPreset,
+    );
+    $("#motion-preference-note").outerHTML = motionPreferenceNoteMarkup();
+    $("#motion-settings").querySelector<HTMLDetailsElement>(
+      ".motion-advanced",
+    )!.open = advancedOpen;
+    requestAnimationFrame(() => {
+      if (settingsPanel) settingsPanel.scrollTop = scrollTop;
+      document
+        .querySelector<HTMLInputElement>(`[data-motion="${key}"]`)
+        ?.focus({ preventScroll: true });
+    });
+    notify(
+      key === "boot"
+        ? "开场设置将在下次重播时生效"
+        : el.checked
+          ? "已启用此动画"
+          : "已关闭此动画",
+    );
     audio.play("confirm");
   }
 });
 document.addEventListener("click", (e) => {
+  const themeButton = (e.target as Element).closest<HTMLElement>(
+    "[data-color-theme]",
+  );
+  if (themeButton) {
+    prefs.colorTheme =
+      themeButton.dataset.colorTheme === "dark" ? "dark" : "light";
+    savePrefs();
+    return;
+  }
+  if (!started) return;
   if (modalClosing) return;
   const el = (e.target as Element).closest<HTMLElement>("button");
   if (!el) return;
+  if (el.dataset.action === "motion-preset") {
+    const preset = el.dataset.preset;
+    if (preset !== "full" && preset !== "reduced") return;
+    prefs.motionPreset = preset;
+    prefs.motion = preset === "full" ? fullMotion() : reducedMotion();
+    savePrefs();
+    renderModal();
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLButtonElement>(
+          `[data-action="motion-preset"][data-preset="${prefs.motionPreset}"]`,
+        )
+        ?.focus({ preventScroll: true }),
+    );
+    audio.play("confirm");
+    return;
+  }
   if (el.dataset.select) {
     select(Number(el.dataset.select));
     return;
@@ -628,6 +1028,10 @@ document.addEventListener("click", (e) => {
     return;
   }
   const action = el.dataset.action;
+  if (action === "toggle-three") {
+    void toggleThree();
+    return;
+  }
   if (action === "sound-preview") audio.play("confirm");
   if (action === "skip") {
     setMode("archive");
@@ -638,19 +1042,32 @@ document.addEventListener("click", (e) => {
   if (action === "column-prev") stepColumn(-1);
   if (action === "column-next") stepColumn(1);
   if (action === "open") openFile();
-  if (action === "model-viewer" && mode === "detail") {
-    viewer ??= new ModelViewer($("#stage"), () => { audio.setScene(mode); audio.play("page-close"); }, (sound) => audio.play(sound === "tick" ? "ui-tick" : sound));
+  if (action === "model-viewer" && mode === "detail" && scene) {
+    const activeScene = scene;
+    // Safari does not always focus a button when it is tapped. Capture the
+    // actual opener so closing the modal reliably restores the right control.
+    el.focus({ preventScroll: true });
+    viewer ??= new ModelViewer(
+      $("#stage"),
+      () => {
+        audio.setScene(mode);
+        audio.play("page-close");
+      },
+      (sound) => audio.play(sound === "tick" ? "ui-tick" : sound),
+    );
     audio.setScene("viewer");
-    viewer.setQuality(prefs.rendering);
+    viewer.setSuperPerformance(superPerformanceEnabled());
+    viewer.setQuality(effectiveRenderQuality());
+    viewer.setMotion(prefs.motion);
     scene.finishDecryption();
     const artwork = ARTWORKS[records[selected].id];
     viewer.open(
       records[selected].id,
       records[selected].title,
       artwork
-        ? () => scene.createArtworkModel(records[selected].id)
-        : () => scene.createAssemblyModel(),
-      prefs.reduced,
+        ? () => activeScene.createArtworkModel(records[selected].id)
+        : () => activeScene.createAssemblyModel(),
+      !motionActive("viewerNavigation"),
       artwork?.partLabels,
     );
     audio.play("page-open");
@@ -659,8 +1076,10 @@ document.addEventListener("click", (e) => {
     setMode("archive");
     audio.play("back");
   }
-  if (action === "search" || action === "saved" || action === "settings")
+  if (action === "search" || action === "saved" || action === "settings") {
+    el.focus({ preventScroll: true });
     openModal(action);
+  }
   if (action === "close-modal") closeModal();
   if (action === "bookmark") toggleSaved();
   if (action === "contact") {
@@ -678,7 +1097,13 @@ document.addEventListener("click", (e) => {
   if (action === "replay" || action === "restart") {
     replayBoot();
   }
-  if (action === "fullscreen") {
+  if (action === "enable-motion") {
+    prefs.motion = fullMotion();
+    prefs.motionPreset = "full";
+    savePrefs();
+    replayBoot();
+  }
+  if (action === "fullscreen" && document.fullscreenEnabled) {
     if (document.fullscreenElement) void document.exitFullscreen();
     else
       void document.documentElement
@@ -687,7 +1112,26 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
+  if (!started) return;
   if (viewer?.isOpen) return;
+  if (playground?.active && !modal) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      playground.stop();
+    } else if (
+      [
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Enter",
+        "/",
+      ].includes(e.key) &&
+      !(e.target instanceof HTMLButtonElement)
+    )
+      e.preventDefault();
+    return;
+  }
   if (modalClosing) {
     e.preventDefault();
     return;
@@ -695,16 +1139,25 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target instanceof HTMLInputElement;
   if (e.key === "Escape") {
     if (modal) closeModal();
-    else if (mode === "detail" || (mode === "boot" && ready)) { const sound = mode === "detail" ? "back" : "ui-tick"; setMode("archive"); audio.play(sound); }
+    else if (mode === "detail" || (mode === "boot" && ready)) {
+      const sound = mode === "detail" ? "back" : "ui-tick";
+      setMode("archive");
+      audio.play(sound);
+    }
     return;
   }
   if (modal && e.key === "Tab") {
     const focusables = [
       ...$("#modal-root").querySelectorAll<HTMLElement>(
-        'button,input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]',
+        'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]',
       ),
     ];
-    const visible = focusables.filter(el => el.getClientRects().length > 0);
+    const visible = focusables.filter(
+      (el) =>
+        el.tabIndex >= 0 &&
+        !el.matches(":disabled") &&
+        el.getClientRects().length > 0,
+    );
     const first = visible[0],
       last = visible.at(-1);
     if (e.shiftKey && document.activeElement === first) {
@@ -733,6 +1186,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (mode === "boot") setMode("archive");
     openModal("search");
+  }
+  if (e.key === "Home" && isGamepadEvent(e) && mode === "archive" && !modal) {
+    e.preventDefault();
+    openModal("saved");
   }
   if (e.key === "ArrowLeft" && mode !== "boot") {
     e.preventDefault();
@@ -766,38 +1223,49 @@ const ease = (t: number) => {
   return t * t * (3 - 2 * t);
 };
 function bootFrame(t: number) {
+  if (isWallpaper && !scene && frozenTime === null && t >= 21.9) {
+    setMode("archive");
+    return undefined;
+  }
+  if (
+    isWallpaper &&
+    frozenTime === null &&
+    t >= ARRAY_OPENING_END &&
+    !openingShowsDetail(
+      wallpaperHost()?.properties.openingdetail?.value,
+      !!workbench?.enabled,
+    )
+  ) {
+    setMode("archive");
+    return undefined;
+  }
   audio.updateBoot(t, frozenTime !== null);
   const motion = bootSequence.update(t);
+  if (workbench?.enabled && frozenTime === null) {
+    const end = openingShowsDetail(
+      wallpaperHost()?.properties.openingdetail?.value,
+      true,
+    )
+      ? 35
+      : ARRAY_OPENING_END;
+    if (t > end - 0.35)
+      $(".powered").style.opacity = String(1 - ease((t - end + 0.35) / 0.35));
+  }
   let step: string = motion.step;
-  let caption =
-    motion.step === "auth"
-      ? t < 9.52
-        ? "身份信息确认：ZHOUXU"
-        : t < 11.84
-          ? "请求已接收"
-          : "开始处理"
-      : motion.step === "scan"
-        ? "权限验证通过"
-        : motion.step === "welcome"
-          ? "欢迎访问 ZhouXu 的个人主页"
-          : "";
+
   if (t >= 22) {
     step = "array";
-    caption = "选择档案";
   }
-  if (t >= 25.68) {
+  if (t >= (filmEnabled ? 25.6 : 25.68)) {
     step = "select";
-    caption = "编号：X-001";
   }
-  if (t >= 28.3) {
+  if (t >= (filmEnabled ? 28.36 : 28.3)) {
     step = "inspect";
-    caption = t >= 29.3 ? "保密级别：商业区" : "编号：X-001";
   }
   if (step !== lastStep) {
     $("#stage").dataset.boot = step;
     lastStep = step;
   }
-  $("#cinema-caption").textContent = caption;
   $(".file-title").firstChild!.textContent =
     step === "array"
       ? "SELECTING FILES...".slice(0, Math.max(0, Math.floor((t - 21.94) * 18)))
@@ -807,10 +1275,21 @@ function bootFrame(t: number) {
     String(ease((t - 21.9) / 0.13)),
   );
   $(".callout-rule").style.transform = `scaleX(${ease((t - 22.08) / 0.9)})`;
+  if (filmEnabled && t >= 21.9) {
+    const f = Math.floor((t+5)*25+1e-5);
+    const selecting = [674,676,678,679,681,683,684,686,688,691,691,693,694,696,698];
+    const selectedFrames = [765,765,766,767,768,768,769,769,770,771,771,772,773,773,774,775,775,776];
+    const dots = f >= 741 ? f-741 : f <= 725 ? f-703 : -1;
+    $(".file-title").firstChild!.textContent = f < 764 ?
+      "SELECTING FILES".slice(0, selecting.filter(k=>k<=f).length) + ".".repeat(Math.max(0,Math.min(3,1+Math.floor(dots/5)))) :
+      ("FILE NUMBER: "+records[selected].id).slice(0,selectedFrames.filter(k=>k<=f).length);
+    $(".film-finders").hidden = f < 677 || f > 826;
+    $(".callout-rule").style.transform = `scaleX(${(1-(1-Math.max(0,Math.min(1,(f-676)/42)))**3)*(1-ease((f-820)/13))})`;
+  }
   const reveal = ease((t - 22) / 0.4),
     lift = ease((t - 26) / 1.8),
     zoom = 0.55 * ease((t - 27.3) / 1.65) + 0.45 * ease((t - 29.0) / 5.0);
-  if (t >= 35) {
+  if (t >= (filmEnabled && frozenTime !== null ? 36 : 35)) {
     setMode("detail");
     return undefined;
   }
@@ -819,36 +1298,81 @@ function bootFrame(t: number) {
 
 const inspectionOverlay = new InspectionOverlay();
 const documentDecryption = new DocumentDecryption();
+// A newly opened archive can introduce another font shard. Re-measure its
+// redaction lines after font swap while retaining the current reveal progress.
+document.fonts.addEventListener("loadingdone", () =>
+  documentDecryption.refresh(),
+);
 
 let lastTime = 0,
   frameCount = 0,
   frameStart = performance.now(),
   fps = 0;
 function frame(ms: number) {
+  if (!wallpaperFrame(ms)) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (document.hidden) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  workbench?.tick();
   const time = ms / 1000;
+  const theme = scene?.themeAmount ?? (prefs.colorTheme === "dark" ? 1 : 0);
+  paintTheme(theme);
+  viewer?.setTheme(theme);
+  playground?.tick(time);
   const cinema =
     mode === "boot" && ready
       ? bootFrame(frozenTime ?? time - bootStart)
       : undefined;
-  if (!viewer?.isOpen) scene?.update(time, cinema);
+  wallpaperEffects?.update(
+    time,
+    motionIsReduced(),
+    motionActive("pointerParallax"),
+  );
+  // The calibrated 2D opening fully covers the scene until array entry.
+  if (!viewer?.isOpen && (!cinema || cinema.time >= 21.9))
+    scene?.update(time, cinema);
   viewer?.update(time);
+  if (threeState === "closing" && scene?.presentationHidden) releaseThree();
+  playground?.position();
   if (scene && mode === "detail") {
-    documentDecryption.update(time, scene.decryptionFrame, prefs.reduced);
+    documentDecryption.update(
+      time,
+      scene.decryptionFrame,
+      !motionActive("documentReveal"),
+    );
     $("#detail-content").style.opacity = String(scene.detailVisibility);
-    $("#detail-content").style.transform =
-      `translateY(${(1 - scene.detailVisibility) * 18}px)`;
+    $("#detail-content").style.translate =
+      `0 ${(1 - scene.detailVisibility) * 18}px`;
     $("#detail-content").inert = scene.detailVisibility < 0.1;
-    if (pendingDetailFocus && scene.detailVisibility >= 0.1 && !modal && !viewer?.isOpen) {
+    if (
+      pendingDetailFocus &&
+      scene.detailVisibility >= 0.1 &&
+      !modal &&
+      !viewer?.isOpen
+    ) {
       $("#detail-content").focus({ preventScroll: true });
       pendingDetailFocus = false;
     }
   }
-  $("#stage").style.setProperty("--detail-shade", String(mode === "boot" ? 0 : scene?.detailVisibility ?? 0));
-  if (scene) inspectionOverlay.render(scene.decryptionFrame,
-    (x, y) => scene.projectCard(x, y), Boolean(cinema));
+  $("#stage").style.setProperty(
+    "--detail-shade",
+    String(mode === "boot" ? 0 : (scene?.detailVisibility ?? 0)),
+  );
+  const currentScene = scene;
+  if (currentScene)
+    inspectionOverlay.render(
+      currentScene.decryptionFrame,
+      (x, y) => currentScene.projectCard(x, y),
+      Boolean(cinema),
+      motionActive("modelDecryption") && (!cinema || cinema.time >= 21.9),
+    );
   if (Math.floor(time) !== lastTime) {
     lastTime = Math.floor(time);
-    $("#clock").textContent = new Date().toLocaleTimeString("en-GB");
+    updateFooterClock(new Date(), motionActive("rollingNumbers"));
   }
   frameCount++;
   if (ms - frameStart > 1000) {
@@ -856,74 +1380,397 @@ function frame(ms: number) {
     frameStart = ms;
     frameCount = 0;
     $("#three-scene").dataset.fps = String(Math.round(fps));
-    $("#three-scene").dataset.renderStats = JSON.stringify(scene?.getStats());
+    $("#three-scene").dataset.renderStats = JSON.stringify(
+      scene?.getStats() ?? { loaded: false, drawCalls: 0, triangles: 0 },
+    );
   }
   requestAnimationFrame(frame);
 }
+function bindScene(scene: ArchiveScene, cell?: { lane: number; row: number }) {
+  scene.select(selected, cell ? { cell } : undefined);
+  scene.onSelect = (i, cell) => {
+    if (mode !== "archive" || modal || viewer?.isOpen) return;
+    select(i, cell ? { cell } : undefined);
+  };
+  scene.onNavigate = (axis, direction) => {
+    if (mode !== "archive" || modal || viewer?.isOpen) return;
+    if (axis === "lane") stepColumn(direction);
+    else stepFile(direction);
+  };
+  scene.onHover = (i) => {
+    const label = $("#hover-label");
+    if (i === null) {
+      label.hidden = true;
+      hoverCode.finish();
+      hoverTitle.finish();
+      return;
+    }
+    const animated = motionActive("rollingText") && mode === "archive";
+    const numbersAnimated =
+      motionActive("rollingNumbers") && mode === "archive";
+    hoverCode.update({
+      value: Number(records[i].id.slice(2)),
+      animated: !label.hidden && numbersAnimated,
+    });
+    hoverTitle.update({
+      text: records[i].title,
+      animated: !label.hidden && animated,
+    });
+    label.hidden = false;
+    // Prepare the first visible value so the next hover can animate immediately.
+    hoverCode.update({ animated: numbersAnimated });
+    hoverTitle.update({ animated });
+  };
+}
+function syncThreeButton() {
+  $("#stage").dataset.threeState = threeState;
+  syncWallpaperBackground();
+  const button = document.querySelector<HTMLButtonElement>(
+    '[data-action="toggle-three"]',
+  );
+  if (!button) return;
+  button.textContent =
+    threeState === "loading"
+      ? "3D 载入中…"
+      : threeState === "closing"
+        ? "3D 关闭中…"
+        : threeState === "off"
+          ? "3D 关闭"
+          : "3D 开启";
+  button.disabled = threeState === "loading";
+  button.setAttribute("aria-pressed", String(threeState === "on"));
+  button.title =
+    threeState === "off"
+      ? "重新载入三维模型"
+      : threeState === "closing"
+        ? "取消关闭，恢复三维画面"
+        : "卸载三维模型，保留 2D 界面";
+}
+function releaseThree() {
+  if (!scene) return;
+  resumeCell = { ...scene.getStats().selectedCell };
+  resumeSelection = selected;
+  viewer?.dispose();
+  viewer = undefined;
+  scene.dispose();
+  scene = undefined;
+  if (mode === "detail") {
+    $("#detail-content").style.opacity = "1";
+    $("#detail-content").style.translate = "0 0";
+    $("#detail-content").inert = false;
+    documentDecryption.reset($("#detail-content"), true);
+  }
+  threeState = "off";
+  syncThreeButton();
+  $("#hover-label").hidden = true;
+  delete $("#three-scene").dataset.renderQuality;
+  updateQualitySummary();
+}
+async function toggleThree() {
+  if (!isWallpaper || !ready || threeState === "loading") return;
+  if (threeState === "closing") {
+    scene?.setPresentationVisible(true, !motionActive("surfaceTransitions"));
+    threeState = "on";
+    syncThreeButton();
+    return;
+  }
+  if (scene) {
+    playground?.stop();
+    threeState = "closing";
+    syncThreeButton();
+    scene.setPresentationVisible(false, !motionActive("surfaceTransitions"));
+    if (!motionActive("surfaceTransitions")) releaseThree();
+    return;
+  }
+  threeState = "loading";
+  syncThreeButton();
+  let next: ArchiveScene | undefined;
+  try {
+    next = new ArchiveScene($("#three-scene"));
+    next.renderer.domElement.style.opacity = "0";
+    next.setPresentationVisible(false, true);
+    await next.load();
+    next.setMode(mode === "detail" ? "detail" : "archive");
+    bindScene(next, resumeSelection === selected ? resumeCell : undefined);
+    next.revealImmediately();
+    scene = next;
+    scene.setTheme(prefs.colorTheme === "dark", true);
+    scene.setArchiveCoverage(
+      wallpaperHost()?.properties.archivecoverage?.value === "extra",
+    );
+    savePrefs();
+    scene.setPresentationVisible(true, !motionActive("surfaceTransitions"));
+    threeState = "on";
+    syncThreeButton();
+  } catch (error) {
+    next?.dispose();
+    scene = undefined;
+    threeState = "off";
+    syncThreeButton();
+    notify("三维模型载入失败，请点击 3D 关闭重试。");
+    console.error(error);
+  }
+}
+
 async function start() {
   try {
-    scene = new ArchiveScene($("#three-scene"));
+    if (isWallpaper) await window.rhineWallpaperPropertiesReady;
+    if (
+      !isWallpaper ||
+      wallpaperHost()?.properties.load3donstartup?.value !== false
+    ) {
+      scene = new ArchiveScene($("#three-scene"));
+      scene.setTheme(prefs.colorTheme === "dark", true);
+      scene.setArchiveCoverage(
+        wallpaperHost()?.properties.archivecoverage?.value === "extra",
+      );
+    } else {
+      threeState = "off";
+      syncThreeButton();
+    }
     await Promise.all([
-      scene.load(),
-      document.fonts.load("400 20px MiSans"),
-      document.fonts.load("700 20px MiSans"),
+      scene?.load(),
+      // With unicode-range faces, preload the opening's actual characters,
+      // not every font shard. Other archive text loads on demand.
+      document.fonts.load(
+        "300 20px MiSans",
+        "ACCESS WELCOME TO INTERNAL DATABASE",
+      ),
+      document.fonts.load(
+        "400 20px MiSans",
+        "身份信息确认请求已接收开始处理权限验证通过选择档案：0123456789 ZHOUXU",
+      ),
+      document.fonts.load(
+        "600 20px MiSans",
+        "PERSONAL ARCHIVE ANALYSIS OS",
+      ),
+      document.fonts.load(
+        "700 20px MiSans",
+        "ZHOUXU.TOP ZHOUXU PERSONAL ARCHIVE WELCOME TO INTERNAL DATABASE",
+      ),
     ]);
-    scene.select(selected);
-    scene.onSelect = (i, cell) => {
-      if (mode === "boot") return;
-      select(i, cell ? { cell } : undefined);
-    };
-    scene.onHover = (i) => {
-      const label = $("#hover-label");
-      if (i === null) {
-        label.hidden = true;
-        hoverCode.finish();
-        hoverTitle.finish();
-        return;
-      }
-      const animated = !prefs.reduced && mode === "archive";
-      hoverCode.update({
-        value: Number(records[i].id.slice(2)),
-        animated: !label.hidden && animated,
-      });
-      hoverTitle.update({ text: records[i].title, animated: !label.hidden && animated });
-      label.hidden = false;
-      // Prepare the first visible value so the next hover can animate immediately.
-      hoverCode.update({ animated });
-      hoverTitle.update({ animated });
-    };
-    // Plane drags on the canvas resolve to the same steps as the arrow keys:
-    // lane → ←/→ column steps, row → ↑/↓ file steps within the column.
-    scene.onNavigate = (axis, direction) => {
-      if (!ready || modal || mode !== "archive" || viewer?.isOpen) return;
-      const dir = direction < 0 ? -1 : 1;
-      if (axis === "lane") stepColumn(dir);
-      else stepFile(dir);
-    };
+    if (scene) bindScene(scene);
     savePrefs();
     ready = true;
-    bootStart = performance.now() / 1000;
-    setMode("boot");
     select(0);
-    $("#loading").classList.add("loaded");
-    setTimeout(() => $("#loading").remove(), 600);
-    const params = new URLSearchParams(location.search);
-    if (params.get("scene") === "archive") setMode("archive");
-    if (params.get("scene") === "detail") setMode("detail");
-    bootStart -= params.has("time") ? Number(params.get("time")) : 1.76;
-    // Let the loading veil finish before the first reference letter appears.
-    if (!params.has("time")) bootStart += 0.6;
-    if (prefs.reduced && !params.has("time")) setMode("archive");
-    requestAnimationFrame(frame);
+    if (entry) entry.ready();
+    else {
+      if (isWallpaper) {
+        // CEF allows automatic audio; never block the visual on audio policy or decoding.
+        await Promise.race([
+          audio.unlock(),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
+      }
+      completeStartup(false);
+    }
   } catch (error) {
     console.error(error);
     $("#loading").innerHTML =
       '<div class="error-state"><strong>CONNECTION INTERRUPTED</strong><p>三维档案资源未能载入。请确认浏览器已启用硬件加速，然后重新连接。</p><button onclick="location.reload()">RECONNECT →</button></div>';
   }
 }
+function completeStartup(silent: boolean) {
+  if (started || !ready) return;
+  started = true;
+  if (silent) {
+    prefs.sound = false;
+    prefs.music = false;
+    saveAudioPrefs();
+  }
+  audio.releaseEntry();
+  audio.restartBoot();
+  const fade = motionActive("boot") ? 600 : 0;
+  bootStart =
+    performance.now() / 1000 -
+    (reviewParams.has("time") ? Number(reviewParams.get("time")) : 1.76);
+  if (!reviewParams.has("time")) bootStart += fade / 1000;
+  setMode("boot");
+  if (
+    reviewParams.get("scene") === "archive" ||
+    (!motionActive("boot") && !reviewParams.has("time"))
+  )
+    setMode("archive");
+  if (reviewParams.get("scene") === "detail") setMode("detail");
+  if (isWallpaper && wallpaperHost()?.properties.boot?.value === false)
+    setMode("archive");
+  $("#stage").inert = false;
+  $(".mobile-entry").inert = false;
+  loading.classList.add("loaded");
+  loading.inert = true;
+  setTimeout(() => {
+    const restoreFocus =
+      loading.contains(document.activeElement) ||
+      document.activeElement === document.body;
+    loading.remove();
+    if (entry && restoreFocus) {
+      const skip = $("#skip");
+      const target =
+        mode === "boot"
+          ? skip.getClientRects().length
+            ? skip
+            : $(".mobile-entry")
+          : $(".read-file");
+      target.focus({ preventScroll: true });
+    }
+  }, fade);
+  requestAnimationFrame(frame);
+  // Do not compete with entry audio/font downloads. Full offline installation
+  // begins after startup is complete and remains atomic.
+  setTimeout(() => void initPwa(notify), 1500);
+}
 updateSelection();
 setupCursor();
+const customBackground = isWallpaper
+  ? new WallpaperBackground($("#stage"), notify)
+  : undefined;
+function syncWallpaperBackground(retry = false) {
+  customBackground?.update(
+    wallpaperHost()?.properties ?? {},
+    mode !== "boot" && (threeState === "off" || threeState === "loading"),
+    !motionActive("surfaceTransitions"),
+    retry,
+  );
+}
+if (isWallpaper) {
+  const apply = (properties: WallpaperProperties) => {
+    const theme = properties.colortheme?.value;
+    if (theme === "light" || theme === "dark") prefs.colorTheme = theme;
+    scene?.setArchiveCoverage(
+      properties.archivecoverage?.value === "extra" ||
+        wallpaperHost()?.properties.archivecoverage?.value === "extra",
+    );
+    for (const key of ["sound", "music"] as const)
+      if (typeof properties[key]?.value === "boolean")
+        prefs[key] = properties[key].value as boolean;
+    if (typeof properties.reduced?.value === "boolean") {
+      prefs.motion = properties.reduced.value ? reducedMotion() : fullMotion();
+      prefs.motionPreset = motionPresetFor(prefs.motion);
+    }
+    for (const key of ["soundVolume", "musicVolume"] as const) {
+      const value = properties[key.toLowerCase()]?.value;
+      if (typeof value === "number" && Number.isFinite(value))
+        prefs[key] = Math.max(0, Math.min(1, value / 100));
+    }
+    const qualityProperties = { ...wallpaperHost()?.properties, ...properties };
+    if (
+      Object.keys(properties).some(
+        (key) => key === "renderquality" || key.startsWith("quality"),
+      )
+    )
+      prefs.rendering = wallpaperQuality(qualityProperties, prefs.rendering);
+    savePrefs();
+    if (
+      properties.customwallpaperfile ||
+      properties.customwallpaper?.value === true
+    )
+      syncWallpaperBackground(true);
+    if (properties.boot?.value === false && started && mode === "boot")
+      setMode("archive");
+    // Keep an already-open settings surface in sync without replacing focused controls.
+    document
+      .querySelectorAll<HTMLInputElement>("[data-pref]")
+      .forEach((input) => {
+        const key = input.dataset.pref as
+          "sound" | "music" | "quality" | "superPerformance";
+        if (key in prefs) input.checked = prefs[key];
+      });
+    document
+      .querySelectorAll<HTMLInputElement>("[data-motion]")
+      .forEach((input) => {
+        input.checked = prefs.motion[input.dataset.motion as MotionKey];
+      });
+    document
+      .querySelectorAll<HTMLElement>('[data-action="motion-preset"]')
+      .forEach((button) => {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.preset === prefs.motionPreset),
+        );
+      });
+    const note = document.querySelector("#motion-preference-note");
+    if (note) note.outerHTML = motionPreferenceNoteMarkup();
+    for (const key of ["soundVolume", "musicVolume"] as const) {
+      const input = document.querySelector<HTMLInputElement>(
+        `[data-volume="${key}"]`,
+      );
+      if (input) {
+        input.value = String(Math.round(prefs[key] * 100));
+        input
+          .closest("label")
+          ?.querySelector("output")
+          ?.replaceChildren(`${input.value}%`);
+      }
+    }
+  };
+  window.addEventListener("rhine-wallpaper-properties", (event) =>
+    apply((event as CustomEvent<WallpaperProperties>).detail),
+  );
+  let pausedAt: number | undefined;
+  const pause = () => {
+    const paused = wallpaperHost()?.paused ?? false;
+    if (paused && pausedAt === undefined) pausedAt = performance.now();
+    if (!paused && pausedAt !== undefined) {
+      if (started && mode === "boot")
+        bootStart += (performance.now() - pausedAt) / 1000;
+      pausedAt = undefined;
+    }
+    audio.setHostPaused(paused);
+  };
+  window.addEventListener("rhine-wallpaper-pause", pause);
+  apply(wallpaperHost()?.properties ?? {});
+  pause();
+}
+if (isWallpaper) {
+  workbench = new Workbench(
+    $("#stage"),
+    () => {
+      if (ready && mode !== "boot") setMode("archive");
+    },
+    (lane) => {
+      if (ready && !modal) select(columnMemory[lane]);
+    },
+  );
+  workbench.setMotion(prefs.motion);
+  playground = new ArchivePlayground(
+    $("#stage"),
+    () => scene,
+    () => ({
+      enabled: !!workbench?.enabled && mode === "archive" && ready,
+      paused:
+        Boolean(modal) ||
+        modalClosing ||
+        Boolean(wallpaperHost()?.paused) ||
+        document.hidden,
+      reduced: motionIsReduced(),
+    }),
+    (value) => {
+      musicSuppressed = value;
+      configureAudio();
+    },
+    () => audio.play("tick"),
+  );
+  wallpaperEffects = new WallpaperEffects($("#stage"), () => scene);
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      "[data-workbench-mode]",
+    );
+    if (button)
+      closeModal(() => {
+        workbench!.setEnabled(button.dataset.workbenchMode === "workbench");
+      });
+  });
+}
 void start();
+enableGamepad();
+const ARCHIVE_HINT: Record<"keyboard" | "gamepad", string> = {
+  keyboard: `<kbd>←</kbd> <kbd>→</kbd> 切换列 <span>／</span> <kbd>↑</kbd> <kbd>↓</kbd> 前后档案 <span>／</span> <kbd>ENTER</kbd> 读取`,
+  gamepad: `<kbd>LS</kbd> <kbd>DP</kbd> 切换列 / 前后档案 <span>／</span> <kbd>A</kbd> 读取`,
+};
+onInputDevice((device) => {
+  const hint = document.querySelector(".archive-hint");
+  if (hint) hint.innerHTML = ARCHIVE_HINT[device];
+});
 // Deterministic review controls: the running application, never a video surrogate.
 Object.assign(window, {
   rhine: {
@@ -937,7 +1784,7 @@ Object.assign(window, {
       if (request !== audioPreviewRequest) return false;
       if (!unlocked) {
         audioPreview = false;
-        audio.configure(prefs);
+        configureAudio();
         return false;
       }
       replayBoot(true);
@@ -953,13 +1800,22 @@ Object.assign(window, {
     select: (i: number) => select(i),
     stats: () => ({
       ...scene?.getStats(),
+      threeState,
       fps: Math.round(fps),
       mode,
       ready,
-      bootTime: mode === "boot" ? (frozenTime ?? performance.now() / 1000 - bootStart) + 5 : null,
+      startup: started ? "started" : (entry?.phase ?? "loading"),
+      motion: { reduced: motionIsReduced(), preset: prefs.motionPreset },
+      bootTime:
+        mode === "boot"
+          ? started
+            ? (frozenTime ?? performance.now() / 1000 - bootStart) + 5
+            : 6.76
+          : null,
       selected: records[selected].id,
       saved: [...saved],
       audio: audio.stats(),
+      wallpaper: isWallpaper ? wallpaperHost() : null,
     }),
   },
 });
