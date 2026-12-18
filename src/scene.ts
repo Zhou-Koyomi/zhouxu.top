@@ -63,11 +63,11 @@ const ease = (t: number) => {
   t = THREE.MathUtils.clamp(t, 0, 1);
   return t * t * t * (t * (t * 6 - 15) + 10);
 };
-async function loadInitialModel(assetUrl: string) {
+async function loadModelAsset(assetUrl: string) {
   const loader = new GLTFLoader();
   const gzUrl = assetUrl.replace(
-    /archive-cassette(?:\.[0-9a-f]+)?\.glb$/,
-    "archive-cassette.glb.gz",
+    /(archive-(?:cassette|assembly))(?:\.[0-9a-f]+)?\.glb$/,
+    "$1.glb.gz",
   );
   if (typeof DecompressionStream === "undefined" || gzUrl === assetUrl)
     return loader.loadAsync(assetUrl);
@@ -385,7 +385,7 @@ export class ArchiveScene {
     this.labelMark.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(labelMarkSvg)}`;
     await this.labelMark.decode();
     const [gltf,visit] = await Promise.all([
-      loadInitialModel(assetUrl),
+      loadModelAsset(assetUrl),
       this.filmCue ? loadVisit(this.renderer.capabilities.getMaxAnisotropy()) : undefined,
     ]);
     this.visit=visit;
@@ -595,8 +595,7 @@ export class ArchiveScene {
 
   private assemblyTemplate?: Promise<THREE.Group>;
   async createAssemblyModel() {
-    this.assemblyTemplate ??= new GLTFLoader()
-      .loadAsync(publicAsset("assets/archive-assembly.glb"))
+    this.assemblyTemplate ??= loadModelAsset(publicAsset("assets/archive-assembly.glb"))
       .then((gltf) => {
         gltf.scene.updateMatrixWorld(true);
         return gltf.scene;
@@ -673,8 +672,7 @@ export class ArchiveScene {
   async createArtworkModel(recordId: string) {
     const artwork = ARTWORKS[recordId];
     if (!artwork) throw new Error(`Unknown artwork ${recordId}`);
-    this.assemblyTemplate ??= new GLTFLoader()
-      .loadAsync("/assets/archive-assembly.glb")
+    this.assemblyTemplate ??= loadModelAsset("/assets/archive-assembly.glb")
       .then((gltf) => {
         gltf.scene.updateMatrixWorld(true);
         return gltf.scene;
