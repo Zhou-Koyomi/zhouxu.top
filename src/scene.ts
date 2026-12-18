@@ -63,6 +63,33 @@ const ease = (t: number) => {
   t = THREE.MathUtils.clamp(t, 0, 1);
   return t * t * t * (t * (t * 6 - 15) + 10);
 };
+async function loadInitialModel(assetUrl: string) {
+  const loader = new GLTFLoader();
+  const gzUrl = assetUrl.replace(
+    /archive-cassette(?:\.[0-9a-f]+)?\.glb$/,
+    "archive-cassette.glb.gz",
+  );
+  if (typeof DecompressionStream === "undefined" || gzUrl === assetUrl)
+    return loader.loadAsync(assetUrl);
+  try {
+    const response = await fetch(gzUrl);
+    if (!response.ok) throw new Error(`GLB gzip: ${response.status}`);
+    const compressed = await response.arrayBuffer();
+    const bytes = new Uint8Array(compressed, 0, 2);
+    const raw =
+      bytes[0] === 0x1f && bytes[1] === 0x8b
+        ? await new Response(
+            new Blob([compressed]).stream().pipeThrough(
+              new DecompressionStream("gzip"),
+            ),
+          ).arrayBuffer()
+        : compressed;
+    return await loader.parseAsync(raw, "");
+  } catch (error) {
+    console.warn("Compressed model unavailable; loading original.", error);
+    return loader.loadAsync(assetUrl);
+  }
+}
 // Only the structural shell survives in the full Visit experiment.
 const stockShell = new Set(["Frosted_Polymer", "Ivory_Edges", "Optical_Diffuser",
   "Titanium_Fasteners", "Index_Inlay"]);
@@ -358,7 +385,7 @@ export class ArchiveScene {
     this.labelMark.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(labelMarkSvg)}`;
     await this.labelMark.decode();
     const [gltf,visit] = await Promise.all([
-      new GLTFLoader().loadAsync(assetUrl),
+      loadInitialModel(assetUrl),
       this.filmCue ? loadVisit(this.renderer.capabilities.getMaxAnisotropy()) : undefined,
     ]);
     this.visit=visit;
@@ -902,6 +929,10 @@ export class ArchiveScene {
   private mainBoard?: Awaited<ReturnType<ArchiveScene["buildArtworkBoard"]>>;
   private artworkPreviewActive: boolean | null = null;
   private boardTicket = 0;
+  // In the archive column the selected cassette is seen through thick frosted
+  // glass at a grazing angle, which hides the inset print. Show the artwork
+  // just in front of the card while browsing; in detail restore its original
+  // inset placement so the decryption reveal continues to work as designed.
   private syncArtworkPreview() {
     const board = this.mainBoard;
     if (!board) return;
