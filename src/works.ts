@@ -77,10 +77,10 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     partLabels: ARTWORK_PART_LABELS,
   },
   "X-015": {
-    src: "/works/X-015.png",
-    title: "夏日已逝",
-    width: 811,
-    height: 1200,
+    src: "/works/X-015.jpg",
+    title: "小红",
+    width: 1080,
+    height: 1080,
     partLabels: ARTWORK_PART_LABELS,
   },
   "X-016": {
