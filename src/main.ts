@@ -580,6 +580,8 @@ function setMode(next: Mode) {
   }
 }
 function select(index: number, navigation?: ArchiveNavigation) {
+  detailRequest++;
+  clearDetailLoading();
   selected = (index + records.length) % records.length;
   columnMemory[fileLocation(selected).lane] = selected;
   if (mode === "detail") setMode("archive");
@@ -683,12 +685,39 @@ function replayBootAfterModal(forcePreview: boolean) {
   updateSelection();
   if (!forcePreview) audio.play("ui-tick");
 }
+let detailRequest = 0;
+let detailNotice = 0;
+function clearDetailLoading() {
+  window.clearTimeout(detailNotice);
+  $(".read-file").removeAttribute("aria-busy");
+}
 function openFile() {
   if (!ready) return;
-  closeModal(() => {
-    setMode("detail");
-    audio.play("open");
-  });
+  const index = selected;
+  const request = ++detailRequest;
+  const enter = () => {
+    if (request !== detailRequest || selected !== index) return;
+    clearDetailLoading();
+    if (modal) return;
+    closeModal(() => {
+      if (request !== detailRequest || selected !== index) return;
+      setMode("detail");
+      audio.play("open");
+    });
+  };
+  if (scene && ARTWORKS[records[index].id]) {
+    // The archive card intentionally hides its previous print while the new
+    // image is pending. Entering detail in that gap would show an empty card,
+    // so wait for this record's texture before opening the detail.
+    $(".read-file").setAttribute("aria-busy", "true");
+    window.clearTimeout(detailNotice);
+    detailNotice = window.setTimeout(() => {
+      if (request === detailRequest) notify("正在读取画作图像…");
+    }, 300);
+    void scene.waitForArtwork(index).then(enter, enter);
+    return;
+  }
+  enter();
 }
 function toggleSaved() {
   const id = records[selected].id;

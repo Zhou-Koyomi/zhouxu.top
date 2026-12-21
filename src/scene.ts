@@ -1034,6 +1034,12 @@ export class ArchiveScene {
       });
     }, 120);
   }
+  /** Resolve when the selected record's print can be shown in the detail. */
+  async waitForArtwork(index: number) {
+    const id = records[index]?.id;
+    if (!id || !ARTWORKS[id]) return;
+    await this.loadArtworkTexture(id);
+  }
   private drawArtworkLabel(
     target: HTMLCanvasElement,
     index: number,
