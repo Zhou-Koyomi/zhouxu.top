@@ -1,15 +1,17 @@
 ﻿ZHOUXU.TOP · PERSONAL ARCHIVE
-FILE X-019 / 更新中
-COMING SOON
+FILE X-019 / XiaoQ-Companion
+XIAOQ-COMPANION
 
 分区：个人项目
-更新状态：待定
+更新状态：2026
 档案作者：ZhouXu
 访问范围：PUBLIC AREA
 
-更新中...敬请期待。
+一个基于 ESP32-S3 的 AI 情感陪伴玩偶：既是抱在怀里的毛绒伙伴，也是能陪读、讲题、聊天和讲故事的「小Q同学」。
 
 详细内容
-1. 更新中...敬请期待。
+1. 设备端使用 ESP32-S3 与 INMP441 麦克风、MAX98357A 功放和 4Ω 3W 喇叭，负责本地唤醒、音频采集与输出。
+2. 云端链路串联语音识别、Qwen / DeepSeek 大模型对话与 Edge-TTS / Azure 语音合成，目标是完成从听到说的完整回合。
+3. 仓库配图是一张控制板布局：可以看到 OLED、BOOT、M4 模块、两侧排针与四角安装孔。
 
 联系我：zhouxu_2007@163.com

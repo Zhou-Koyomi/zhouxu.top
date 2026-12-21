@@ -1,15 +1,17 @@
 ﻿ZHOUXU.TOP · PERSONAL ARCHIVE
-FILE X-020 / 更新中
-COMING SOON
+FILE X-020 / MathAnalysisAI.Server
+MATHANALYSISAI.SERVER
 
 分区：个人项目
-更新状态：待定
+更新状态：2026
 档案作者：ZhouXu
 访问范围：PUBLIC AREA
 
-更新中...敬请期待。
+面向数学学习的智能分析服务端：输入题目文本与学生的解答，输出结构化分析、错因记录与后续学习建议。
 
 详细内容
-1. 更新中...敬请期待。
+1. 后端基于 ASP.NET Core 8、Entity Framework Core 与 SQL Server，包含认证、权限、限流、健康检查和 Docker 部署配置。
+2. 分析链路整合 LLM 网关、知识点归一化、错因记录、学习统计与排行榜，并接入拍照 OCR 和 MathLive 公式校对。
+3. 课程资料模块支持 PDF 上传、文本提取与检索调试，另有基于 SymPy 的符号计算模块。
 
 联系我：zhouxu_2007@163.com

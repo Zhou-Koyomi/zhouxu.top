@@ -1,15 +1,17 @@
 ﻿ZHOUXU.TOP · PERSONAL ARCHIVE
-FILE X-018 / 更新中
-COMING SOON
+FILE X-018 / Zhou-Koyomi
+ZHOU-KOYOMI
 
 分区：个人项目
-更新状态：待定
+更新状态：2026 至今
 档案作者：ZhouXu
 访问范围：PUBLIC AREA
 
-更新中...敬请期待。
+我的 GitHub 个人主页：账号 Zhou-Koyomi 集中展示已开源的仓库，头像换成了《小红》，简介只有一句「A student」。
 
 详细内容
-1. 更新中...敬请期待。
+1. 账号名 Zhou-Koyomi，显示名称 Zhou Koyomi；主页列出了 XiaoQ-Companion、MathAnalysisAI.Server 等仓库。
+2. 热门仓库里还有 TurtleAndFourier、RhineLab、zhouxu.top 与 project_12，语言覆盖 C++、C#、Python 和 TypeScript。
+3. GitHub 上的头像与本站 X-015《小红》是同一张图，红底与三枚红色发夹很容易辨认。
 
 联系我：zhouxu_2007@163.com

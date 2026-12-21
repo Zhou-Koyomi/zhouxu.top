@@ -1,5 +1,5 @@
-// 「我的作品」档案的 360° 预览配置。命中的档案在模型查看器中以画框展板
-// 替代光学环组/光学核心；其余档案保持装配模型原行为。
+// 带配图的档案（我的作品与项目经历）的 360° 预览配置。命中的档案在模型
+// 查看器中以画框展板替代光学环组/光学核心；其余档案保持装配模型原行为。
 export interface ArtworkPartLabel {
   label: string;
   en: string;
@@ -88,6 +88,20 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     title: "电子初音",
     width: 1280,
     height: 1890,
+    partLabels: ARTWORK_PART_LABELS,
+  },
+  "X-018": {
+    src: "/works/X-018.png",
+    title: "Zhou-Koyomi",
+    width: 1995,
+    height: 772,
+    partLabels: ARTWORK_PART_LABELS,
+  },
+  "X-019": {
+    src: "/works/X-019.png",
+    title: "XiaoQ-Companion",
+    width: 1834,
+    height: 1369,
     partLabels: ARTWORK_PART_LABELS,
   },
 };

@@ -295,48 +295,54 @@
     },
     {
       "id": "X-018",
-      "title": "更新中",
-      "en": "COMING SOON",
+      "title": "Zhou-Koyomi",
+      "en": "ZHOU-KOYOMI",
       "department": "个人项目",
       "category": "项目经历",
-      "date": "待定",
+      "date": "2026 至今",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "我的 GitHub 个人主页：账号 Zhou-Koyomi 集中展示已开源的仓库，头像换成了《小红》，简介只有一句「A student」。",
       "findings": [
-        "更新中...敬请期待。"
+        "账号名 Zhou-Koyomi，显示名称 Zhou Koyomi；主页列出了 XiaoQ-Companion、MathAnalysisAI.Server 等仓库。",
+        "热门仓库里还有 TurtleAndFourier、RhineLab、zhouxu.top 与 project_12，语言覆盖 C++、C#、Python 和 TypeScript。",
+        "GitHub 上的头像与本站 X-015《小红》是同一张图，红底与三枚红色发夹很容易辨认。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://github.com/Zhou-Koyomi"
     },
     {
       "id": "X-019",
-      "title": "更新中",
-      "en": "COMING SOON",
+      "title": "XiaoQ-Companion",
+      "en": "XIAOQ-COMPANION",
       "department": "个人项目",
       "category": "项目经历",
-      "date": "待定",
+      "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "一个基于 ESP32-S3 的 AI 情感陪伴玩偶：既是抱在怀里的毛绒伙伴，也是能陪读、讲题、聊天和讲故事的「小Q同学」。",
       "findings": [
-        "更新中...敬请期待。"
+        "设备端使用 ESP32-S3 与 INMP441 麦克风、MAX98357A 功放和 4Ω 3W 喇叭，负责本地唤醒、音频采集与输出。",
+        "云端链路串联语音识别、Qwen / DeepSeek 大模型对话与 Edge-TTS / Azure 语音合成，目标是完成从听到说的完整回合。",
+        "仓库配图是一张控制板布局：可以看到 OLED、BOOT、M4 模块、两侧排针与四角安装孔。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://github.com/Zhou-Koyomi/XiaoQ-Companion"
     },
     {
       "id": "X-020",
-      "title": "更新中",
-      "en": "COMING SOON",
+      "title": "MathAnalysisAI.Server",
+      "en": "MATHANALYSISAI.SERVER",
       "department": "个人项目",
       "category": "项目经历",
-      "date": "待定",
+      "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "面向数学学习的智能分析服务端：输入题目文本与学生的解答，输出结构化分析、错因记录与后续学习建议。",
       "findings": [
-        "更新中...敬请期待。"
+        "后端基于 ASP.NET Core 8、Entity Framework Core 与 SQL Server，包含认证、权限、限流、健康检查和 Docker 部署配置。",
+        "分析链路整合 LLM 网关、知识点归一化、错因记录、学习统计与排行榜，并接入拍照 OCR 和 MathLive 公式校对。",
+        "课程资料模块支持 PDF 上传、文本提取与检索调试，另有基于 SymPy 的符号计算模块。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://github.com/Zhou-Koyomi/MathAnalysisAI.Server"
     },
     {
       "id": "X-021",
