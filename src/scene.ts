@@ -111,6 +111,9 @@ export class ArchiveScene {
   dispose() {
     this.inputEvents.abort();
     this.cancelPointer();
+    if (this.artworkPrefetchTimer !== undefined)
+      clearTimeout(this.artworkPrefetchTimer);
+    this.artworkPrefetchTicket++;
     disposeThreeTree(this.scene);
     this.appearance.disposeSources();
     this.visit?.dispose();
@@ -932,6 +935,8 @@ export class ArchiveScene {
   private mainBoard?: Awaited<ReturnType<ArchiveScene["buildArtworkBoard"]>>;
   private artworkPreviewActive: boolean | null = null;
   private boardTicket = 0;
+  private artworkPrefetchTimer?: ReturnType<typeof setTimeout>;
+  private artworkPrefetchTicket = 0;
   // In the archive column the selected cassette is seen through thick frosted
   // glass at a grazing angle, which hides the inset print. Show the artwork
   // just in front of the card while browsing; in detail restore its original
@@ -965,7 +970,10 @@ export class ArchiveScene {
     const artwork = id ? ARTWORKS[id] : undefined;
     const ticket = ++this.boardTicket;
     for (const child of this.model.children) {
-      if (child.userData.artworkBoard) child.visible = Boolean(artwork);
+      // Never leave the previous record's print visible under the new label.
+      // Cached images resolve as a microtask, before the next paint; a cold
+      // image hides the board until its own texture is ready.
+      if (child.userData.artworkBoard) child.visible = false;
       else if (this.artworkHiddenSurfaces.has(child.userData.surface as string))
         child.visible = !artwork;
     }
@@ -1002,6 +1010,29 @@ export class ArchiveScene {
         this.syncArtworkPreview();
       },
     );
+  }
+  /** Warm only this column's neighbours once the selected print is ready. */
+  scheduleArtworkNeighbors(index: number) {
+    const ticket = ++this.artworkPrefetchTicket;
+    if (this.artworkPrefetchTimer !== undefined)
+      clearTimeout(this.artworkPrefetchTimer);
+    this.artworkPrefetchTimer = setTimeout(() => {
+      this.artworkPrefetchTimer = undefined;
+      if (ticket !== this.artworkPrefetchTicket) return;
+      const record = records[index];
+      if (!record) return;
+      const current = ARTWORKS[record.id]
+        ? this.loadArtworkTexture(record.id)
+        : Promise.resolve();
+      void current.then(() => {
+        if (ticket !== this.artworkPrefetchTicket) return;
+        for (const offset of [1, -1]) {
+          const neighbor = records[index + offset];
+          if (!neighbor || neighbor.category !== record.category) continue;
+          if (ARTWORKS[neighbor.id]) void this.loadArtworkTexture(neighbor.id);
+        }
+      });
+    }, 120);
   }
   private drawArtworkLabel(
     target: HTMLCanvasElement,

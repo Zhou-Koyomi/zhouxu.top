@@ -585,6 +585,7 @@ function select(index: number, navigation?: ArchiveNavigation) {
   if (mode === "detail") setMode("archive");
   activeTab = "overview";
   scene?.select(selected, navigation);
+  if (started) scene?.scheduleArtworkNeighbors(selected);
   updateSelection(navigation);
   const columnMove =
     navigation && "axis" in navigation && navigation.axis === "lane";
