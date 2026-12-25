@@ -1,6 +1,7 @@
 import content from "../content/archives.json" with { type: "json" };
 
 export interface ArchiveRecord {
+  draft?: boolean;
   id: string;
   title: string;
   en: string;
@@ -21,15 +22,11 @@ export const archiveColumns = content.columns;
 export function columnFiles(lane: number) {
   return records
     .map((record, index) => ({ record, index }))
-    .filter(({ record }) => record.category === archiveColumns[lane])
+    .filter(({ record }) => !record.draft && record.category === archiveColumns[lane])
     .map(({ index }) => index);
 }
 export function fileLocation(index: number) {
   const lane = archiveColumns.indexOf(records[index].category);
   const row = 12 + columnFiles(lane).indexOf(index);
-  return { lane, row, slot: lane * 32 + row };
-}
-export function fileAtSlot(slot: number) {
-  const files = columnFiles(Math.floor(slot / 32));
-  return files[Math.max(0, Math.min(files.length - 1, (slot % 32) - 12))];
+  return { lane, row, slot: lane * 32 + row % 32 };
 }

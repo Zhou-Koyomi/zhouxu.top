@@ -1,17 +1,17 @@
 {
   "categories": [
-    "个人简介",
-    "我的作品",
-    "项目经历",
-    "联系方式",
-    "更多内容"
+    "个人档案",
+    "视觉作品",
+    "工程项目",
+    "研究笔记",
+    "私人收藏"
   ],
   "columns": [
-    "我的作品",
-    "项目经历",
-    "个人简介",
-    "联系方式",
-    "更多内容"
+    "视觉作品",
+    "工程项目",
+    "个人档案",
+    "研究笔记",
+    "私人收藏"
   ],
   "records": [
     {
@@ -19,15 +19,15 @@
       "title": "关于 ZhouXu",
       "en": "ABOUT ZHOUXU",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "持续更新",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "你好，我是 ZhouXu。这里是 zhouxu.top——我的个人主页。我把它做成了一座档案终端：关于我的简介、作品、项目与联系方式，都被编目成一份份档案，等待你逐一读取。",
+      "abstract": "你好，我是 ZhouXu。这里是 zhouxu.top——我的个人主页。我把它做成了一座档案终端：个人近况、视觉作品、工程项目、研究笔记与私人收藏，都被编目成一份份档案，等待你逐一读取。",
       "findings": [
         "喜欢把想法做成可以打开、可以点击的真实页面。",
         "相信个人网站不必复杂，但应该有自己的风格。",
-        "更多关于我的信息正在整理中，更新中...敬请期待。"
+        "最近在做的事写在 X-004，联系邮箱收在 X-025。"
       ],
       "source": "https://zhouxu.top"
     },
@@ -36,7 +36,7 @@
       "title": "更多关于我",
       "en": "MORE ABOUT ME",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "持续更新",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -53,30 +53,32 @@
       "title": "关于本站",
       "en": "ABOUT THIS SITE",
       "department": "站点档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "持续更新",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
       "abstract": "zhouxu.top 以三维档案库的形式组织内容：左右切换栏目，上下选择档案，回车读取全文。网站持续建设中，新的内容会以新档案的形式不断加入。",
       "findings": [
         "使用方向键或鼠标在档案架之间浏览。",
-        "按 / 键可以检索全部档案。",
+        "按 / 键检索档案，按反引号键打开命令行，输入 help 查看命令。",
         "在档案详情页可以导出对应的文本文件。"
       ],
       "source": "https://zhouxu.top"
     },
     {
       "id": "X-004",
-      "title": "更新中",
-      "en": "COMING SOON",
-      "department": "站长档案",
-      "category": "个人简介",
-      "date": "待定",
+      "title": "正在进行",
+      "en": "CURRENT STATUS",
+      "department": "个人近况",
+      "category": "个人档案",
+      "date": "2026.12",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "最近在整理这座档案库。给画作留出放草稿和线稿的位置，也试着让硬件项目在三维视图里讲清楚自己的结构。",
       "findings": [
-        "更新中...敬请期待。"
+        "网站开发｜把档案编号和展示位置分开，让下一张画也有地方放。",
+        "作品整理｜先收录成稿，之后补上草稿和线稿。",
+        "终端实验｜在档案库按反引号键，输入 open X-016 可以直接查看《电子初音》。"
       ],
       "source": "https://zhouxu.top"
     },
@@ -85,7 +87,7 @@
       "title": "更新中",
       "en": "COMING SOON",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -93,14 +95,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-006",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -108,14 +111,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-007",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -123,14 +127,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-008",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "站长档案",
-      "category": "个人简介",
+      "category": "个人档案",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -138,14 +143,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-009",
       "title": "覆布雕像",
       "en": "VEILED STATUE",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -162,7 +168,7 @@
       "title": "夕",
       "en": "DUSK",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -179,7 +185,7 @@
       "title": "百叶窗",
       "en": "BLINDS",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -196,7 +202,7 @@
       "title": "注视",
       "en": "WATCHED",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -213,7 +219,7 @@
       "title": "兔兔",
       "en": "BUNNY",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -230,7 +236,7 @@
       "title": "设计、宇宙和机械",
       "en": "DESIGN, COSMOS AND MACHINE",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -247,7 +253,7 @@
       "title": "小红",
       "en": "XIAO HONG",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -264,7 +270,7 @@
       "title": "电子初音",
       "en": "ELECTRONIC HATSUNE",
       "department": "作品集",
-      "category": "我的作品",
+      "category": "视觉作品",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -281,7 +287,7 @@
       "title": "个人网站 zhouxu.top",
       "en": "ZHOUXU.TOP",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "2026 至今",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -298,7 +304,7 @@
       "title": "Zhou-Koyomi",
       "en": "ZHOU-KOYOMI",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "2026 至今",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -315,7 +321,7 @@
       "title": "XiaoQ-Companion",
       "en": "XIAOQ-COMPANION",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -332,7 +338,7 @@
       "title": "MathAnalysisAI.Server",
       "en": "MATHANALYSISAI.SERVER",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "2026",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -349,7 +355,7 @@
       "title": "更新中",
       "en": "COMING SOON",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -357,14 +363,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-022",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -372,14 +379,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-023",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -387,14 +395,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-024",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "个人项目",
-      "category": "项目经历",
+      "category": "工程项目",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -402,37 +411,39 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-025",
       "title": "电子邮箱",
       "en": "EMAIL",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "个人档案",
       "date": "长期有效",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
       "abstract": "目前最可靠的联系方式是电子邮箱。无论是合作想法、问题交流，还是单纯打个招呼，都欢迎来信。",
       "findings": [
         "邮箱：zhouxu_2007@163.com",
-        "来信请简单说明来意，我会尽快回复。",
-        "更多联系方式整理中，更新中...敬请期待。"
+        "来信请简单说明来意，我会尽快回复。"
       ],
       "source": "https://zhouxu.top"
     },
     {
       "id": "X-026",
-      "title": "更新中",
-      "en": "COMING SOON",
-      "department": "联系方式",
-      "category": "联系方式",
-      "date": "待定",
+      "title": "切换画作时，旧图去哪了？",
+      "en": "TEXTURE HANDOFF",
+      "department": "开发笔记",
+      "category": "研究笔记",
+      "date": "2026.12",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "快速从一张画切到下一张，标题先变了，画框里却还是上一幅。把网络调慢，这个短暂的错位就很容易看见。",
       "findings": [
-        "更新中...敬请期待。"
+        "第一步，切换时先隐藏旧画芯。这解决了错图，却让立即打开详情的人看到空画框。",
+        "第二步，等当前图片解码后再进入详情。如果等待时切到了别的档案，之前的请求就失效。",
+        "最后，等当前画作准备好，再提前读取同一列相邻的作品。打开首页时不用先下载整座画廊。"
       ],
       "source": "https://zhouxu.top"
     },
@@ -441,7 +452,7 @@
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -449,14 +460,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-028",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -464,14 +476,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-029",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -479,14 +492,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-030",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -494,14 +508,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-031",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -509,14 +524,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-032",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "联系方式",
-      "category": "联系方式",
+      "category": "研究笔记",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -524,20 +540,23 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-033",
-      "title": "更新中",
-      "en": "COMING SOON",
-      "department": "待补充",
-      "category": "更多内容",
-      "date": "待定",
+      "title": "收藏夹 · 屏幕里的仪表",
+      "en": "INSTRUMENTS",
+      "department": "视觉索引",
+      "category": "私人收藏",
+      "date": "2026.12",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
-      "abstract": "更新中...敬请期待。",
+      "abstract": "把《设计、宇宙和机械》和《电子初音》放在一起看。两张图里都有测量标记，一张在观察宇宙，另一张把视线转向了人。",
       "findings": [
-        "更新中...敬请期待。"
+        "X-014｜旋钮、仪表和检测框挤在同一个画面里。星云藏在屏幕深处。",
+        "X-016｜底色几乎全白，定位十字和电路线围住了少女的轮廓。",
+        "在档案检索中输入编号，或按反引号键后输入 open X-014。"
       ],
       "source": "https://zhouxu.top"
     },
@@ -546,7 +565,7 @@
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -554,14 +573,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-035",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -569,14 +589,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-036",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -584,14 +605,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-037",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -599,14 +621,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-038",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -614,14 +637,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-039",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -629,14 +653,15 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     },
     {
       "id": "X-040",
       "title": "更新中",
       "en": "COMING SOON",
       "department": "待补充",
-      "category": "更多内容",
+      "category": "私人收藏",
       "date": "待定",
       "lead": "ZhouXu",
       "clearance": "PUBLIC AREA",
@@ -644,7 +669,8 @@
       "findings": [
         "更新中...敬请期待。"
       ],
-      "source": "https://zhouxu.top"
+      "source": "https://zhouxu.top",
+      "draft": true
     }
   ]
 }

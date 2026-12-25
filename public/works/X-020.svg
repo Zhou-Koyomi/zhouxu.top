@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="770" viewBox="0 0 1200 770">
+<rect width="1200" height="770" fill="#14292c"/>
+<g font-family="monospace" fill="#ecede5">
+<text x="56" y="85" font-size="26">ZX / ENGINEERING                            X-020</text>
+<text x="50" y="205" font-size="100" font-weight="bold">MATH ANALYSIS</text>
+<path d="M56 262H1144 M56 660H1144" stroke="#73948e" stroke-width="3"/>
+<path d="M100 466H1100" stroke="#fc9635" stroke-width="6"/><g transform="translate(55 325)"><rect width="320" height="280" fill="#203c40" stroke="#80b5a7" stroke-width="3"/><text x="25" y="60" fill="#ffac4a" font-size="30">01 /</text><text x="25" y="156" font-size="46">INPUT</text><text x="25" y="225" font-size="28" fill="#a5cbc5">OCR / MATHLIVE</text></g><g transform="translate(440 325)"><rect width="320" height="280" fill="#203c40" stroke="#80b5a7" stroke-width="3"/><text x="25" y="60" fill="#ffac4a" font-size="30">02 /</text><text x="25" y="156" font-size="46">ANALYSIS</text><text x="25" y="225" font-size="28" fill="#a5cbc5">LLM / SYMPY</text></g><g transform="translate(825 325)"><rect width="320" height="280" fill="#203c40" stroke="#80b5a7" stroke-width="3"/><text x="25" y="60" fill="#ffac4a" font-size="30">03 /</text><text x="25" y="156" font-size="46">RECORDS</text><text x="25" y="225" font-size="28" fill="#a5cbc5">SQL SERVER</text></g><text x="56" y="725" font-size="24">ZHOUXU.TOP                                   SYSTEM MAP</text></g></svg>

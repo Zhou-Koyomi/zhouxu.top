@@ -16,3 +16,7 @@
   .loading > i { margin-top: 12px; }
   .entry-controls { margin-top: 20px; }
 }
+
+.entry-quick { min-height:44px; margin-top:6px; font-size:14px; letter-spacing:1px; }
+.entry-quick:disabled { visibility:hidden }
+.entry-quick:hover, .entry-quick:focus-visible { color:#ce6612; }

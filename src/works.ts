@@ -1,4 +1,4 @@
-// 带配图的档案（我的作品与项目经历）的 360° 预览配置。命中的档案在模型
+// 带配图的档案（视觉作品与工程项目）的 360° 预览配置。命中的档案在模型
 // 查看器中以画框展板替代光学环组/光学核心；其余档案保持装配模型原行为。
 export interface ArtworkPartLabel {
   label: string;
@@ -24,6 +24,12 @@ const ARTWORK_PART_LABELS: ArtworkInfo["partLabels"] = {
   "optical-lenses": { label: "琥珀画框", en: "AMBER FRAME" },
   "optical-core": { label: "展板画芯", en: "ART PRINT" },
   substrate: { label: "象牙背板", en: "IVORY BACKING" },
+};
+
+const projectLabels = {
+  "optical-lenses": { label: "金属边框", en: "RAIL" },
+  "optical-core": { label: "项目图版", en: "PROJECT MAP" },
+  substrate: { label: "技术索引", en: "TECH INDEX" },
 };
 
 export const ARTWORKS: Record<string, ArtworkInfo> = {
@@ -90,18 +96,63 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     height: 1890,
     partLabels: ARTWORK_PART_LABELS,
   },
+  "X-017": {
+    src: "/works/X-017.svg",
+    title: "个人网站",
+    width: 1200,
+    height: 770,
+    partLabels: projectLabels,
+  },
+  "X-020": {
+    src: "/works/X-020.svg",
+    title: "MathAnalysisAI.Server",
+    width: 1200,
+    height: 770,
+    partLabels: projectLabels,
+  },
   "X-018": {
     src: "/works/X-018.png",
     title: "Zhou-Koyomi",
     width: 1995,
     height: 772,
-    partLabels: ARTWORK_PART_LABELS,
+    partLabels: projectLabels,
   },
   "X-019": {
     src: "/works/X-019.png",
     title: "XiaoQ-Companion",
     width: 1834,
     height: 1369,
-    partLabels: ARTWORK_PART_LABELS,
+    partLabels: projectLabels,
   },
 };
+
+export function workImage(id: string, tier: "display" | "thumb") {
+  const original = ARTWORKS[id].src;
+  return original.endsWith(".svg") ? original : `/works/${tier}/${id}.webp`;
+}
+
+// Optional source sheets belong in src/process/X-016-sketch.png etc.
+// Vite emits URLs only. The viewer fetches sheets on demand.
+const sheets = import.meta.glob<string>("./process/*.{png,jpg,webp}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+export function processSheets(id: string) {
+  const find = (name: string) =>
+    Object.entries(sheets).find(([path]) =>
+      path.startsWith("./process/" + id + "-" + name + "."),
+    )?.[1];
+  return { sketch: find("sketch"), ink: find("ink") };
+}
+
+export function viewerLabels(id: string) {
+  const labels = ARTWORKS[id]?.partLabels;
+  if (!labels) return;
+  const { sketch, ink } = processSheets(id);
+  return {
+    ...labels,
+    ...(sketch && { substrate: { label: "草稿", en: "SKETCH" } }),
+    ...(ink && { "optical-lenses": { label: "线稿", en: "LINE ART" } }),
+  };
+}

@@ -1,3 +1,5 @@
+import { createTerminal } from "./terminal";
+import "./terminal.css";
 import { createRollingClock } from "./rolling-clock";
 import { filmEnabled } from "./film-enabled";
 import { InspectionOverlay } from "./inspection-overlay";
@@ -28,7 +30,7 @@ import {
 } from "@kitlangton/rolling-number";
 import { ArchiveScene } from "./scene";
 import { ModelViewer } from "./model-viewer";
-import { ARTWORKS } from "./works";
+import { viewerLabels, processSheets, workImage, ARTWORKS } from "./works";
 import { ContentTransition, SurfaceTransition } from "./ui-transitions";
 import { BootSequence } from "./boot";
 import { wrap, type ArchiveNavigation } from "./archive-loop";
@@ -98,7 +100,7 @@ $("#stage").innerHTML = `
   <svg id="inspection-marks" viewBox="0 0 1920 1080" aria-hidden="true"><path id="inspection-lines"/><g id="inspection-corners"></g><circle id="inspection-point" r="1.8"/></svg>
   <div id="inspection-text" aria-hidden="true">CONFIDENTIALITY:<strong>GENERAL BUSINESS USE</strong></div>
   <section id="archive-ui" class="archive-ui" aria-label="档案选择">
-    <div class="archive-callout"><div class="eyebrow">PERSONAL ARCHIVE <span>／</span> <span id="archive-category">个人简介</span></div><button class="file-title" data-action="open">FILE NUMBER: <span id="selected-id">X-<span id="selected-code">001</span></span><span class="file-open">↗</span></button><div class="callout-rule"><i></i></div><div class="file-summary"><span id="selected-title">关于 ZhouXu</span><span id="selected-clearance">BUSINESS AREA</span></div><button class="read-file" data-action="open">ACCESS FILE <span>→</span></button></div>
+    <div class="archive-callout"><div class="eyebrow">PERSONAL ARCHIVE <span>／</span> <span id="archive-category">个人档案</span></div><button class="file-title" data-action="open">FILE NUMBER: <span id="selected-id">X-<span id="selected-code">001</span></span><span class="file-open">↗</span></button><div class="callout-rule"><i></i></div><div class="file-summary"><span id="selected-title">关于 ZhouXu</span><span id="selected-clearance">BUSINESS AREA</span></div><button class="read-file" data-action="open">ACCESS FILE <span>→</span></button></div>
     <div id="hover-label" class="hover-label" hidden>X-<span id="hover-code">001</span> / <span id="hover-title"></span></div>
     <div class="archive-counter"><span class="tiny-label">ARCHIVE / SELECT</span><div><span id="selected-number">01</span><i>/</i><span class="count-total">12</span></div></div>
     <div class="archive-navigation"><button data-action="prev" aria-label="上一个档案">↑</button><div id="file-ticks" class="file-ticks"></div><button data-action="next" aria-label="下一个档案">↓</button></div>
@@ -182,7 +184,8 @@ function readLocal<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-const saved = new Set<string>(readLocal<string[]>("rhine-saved", []));
+const published = records.filter(r => !r.draft);
+const saved = new Set<string>(readLocal<string[]>("rhine-saved", []).filter(id => published.some(r => r.id === id)));
 const storedPrefs = readLocal<
   Partial<{
     sound: boolean;
@@ -325,12 +328,18 @@ const loading = $("#loading");
 $("#viewport").append(loading);
 $("#stage").inert = true;
 $(".mobile-entry").inert = true;
+let quickEntry = readLocal("zx-quick", false);
 const entry = !isWallpaper && !reviewEntry
   ? new StartupGate({
       root: loading,
       unlock: () => audio.unlock(),
       cancel: () => audio.cancelEntry(),
-      start: (silent) => completeStartup(silent),
+      quick: quickEntry,
+      start: (silent, quick) => {
+        quickEntry = quick;
+        try { localStorage.setItem("zx-quick", JSON.stringify(quick)); } catch {}
+        completeStartup(silent);
+      },
     })
   : undefined;
 if (entry) {
@@ -504,13 +513,6 @@ window.visualViewport?.addEventListener("resize", fit);
 window.visualViewport?.addEventListener("scroll", fit);
 matchMedia("(pointer: coarse)").addEventListener("change", fit);
 fit();
-$("#file-ticks").innerHTML = columnFiles(fileLocation(selected).lane)
-  .map((index) => `<button data-select="${index}"></button>`)
-  .join("");
-const fileTicks = [
-  ...$("#file-ticks").querySelectorAll<HTMLButtonElement>("button"),
-];
-
 function setMode(next: Mode) {
   if (workbench?.enabled && next === "detail") next = "archive";
   const previousMode = mode;
@@ -582,7 +584,8 @@ function setMode(next: Mode) {
 function select(index: number, navigation?: ArchiveNavigation) {
   detailRequest++;
   clearDetailLoading();
-  selected = (index + records.length) % records.length;
+  if (!records[index] || records[index].draft) return;
+  selected = index;
   columnMemory[fileLocation(selected).lane] = selected;
   if (mode === "detail") setMode("archive");
   activeTab = "overview";
@@ -659,8 +662,12 @@ function updateSelection(navigation?: ArchiveNavigation) {
   });
   $<HTMLButtonElement>('[data-action="column-prev"]').disabled = false;
   $<HTMLButtonElement>('[data-action="column-next"]').disabled = false;
-  fileTicks.forEach((button, slot) => {
-    const index = files[slot],
+  const ticks = $("#file-ticks");
+  const start = Math.max(0, Math.min(files.indexOf(selected) - 3, files.length - 8));
+  const count = Math.min(8, files.length);
+  if (ticks.childElementCount !== count) ticks.innerHTML = "<button></button>".repeat(count);
+  ticks.querySelectorAll<HTMLButtonElement>("button").forEach((button, slot) => {
+    const index = files[start + slot],
       record = records[index];
     button.dataset.select = String(index);
     button.setAttribute("aria-label", `选择档案 ${record.id} ${record.title}`);
@@ -757,7 +764,7 @@ function renderDetail() {
   <div class="detail-tabs" role="tablist"><button id="tab-overview" class="active" role="tab" aria-controls="tab-panel" aria-selected="true" data-tab="overview">01 <span>概述</span></button><button id="tab-notes" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="notes">02 <span>详细内容</span></button><button id="tab-history" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="history">03 <span>访问日志</span></button><i class="tab-indicator" aria-hidden="true"></i></div>
   <div id="tab-panel" class="tab-panel" role="tabpanel">${overview()}</div>
   <div class="detail-actions"><div class="detail-actions-main"><button class="solid-button" data-action="bookmark">${saved.has(r.id) ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE"}<span>${saved.has(r.id) ? "已收藏" : "收藏档案"}</span></button>${art ? `<a class="export-button download-button" href="${art.src}" download="${escapeHtml(art.title)}${artExt}" aria-label="下载 ${escapeHtml(art.title)} 原图">下载原图 <span>↓</span></a>` : ""}</div><a class="export-button" href="${assetUrl(`archives/ZHOUXU-${r.id}.txt`)}" download="ZHOUXU-${r.id}.txt" aria-label="导出 ${r.id} 档案">EXPORT <span>↓</span></a></div>
-  <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button><span>${String(selected + 1).padStart(3, "0")} / ${String(records.length).padStart(3, "0")}</span></div>`;
+  <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button><span>${String(published.indexOf(r) + 1).padStart(3, "0")} / ${String(published.length).padStart(3, "0")}</span></div>`;
   $("#detail-content").setAttribute("tabindex", "-1");
   $('[data-action="bookmark"]').setAttribute(
     "aria-pressed",
@@ -772,7 +779,13 @@ function renderDetail() {
   setTab(activeTab, false);
 }
 function overview() {
-  return `<div class="panel-label">ABSTRACT / 摘要</div><p>${escapeHtml(records[selected].abstract)}</p>`;
+  const r = records[selected];
+  const {sketch, ink} = processSheets(r.id);
+  const layers = [sketch && "草稿", ink && "线稿", "成稿"].filter(Boolean).join(" / ");
+  const guide = r.category === "视觉作品" && ARTWORKS[r.id] ?
+    `<p>创作过程 · ${layers}${sketch || ink ? " · 在 360° 查看器中拆解画框" : "已收录"}</p>` :
+    r.category === "工程项目" && ARTWORKS[r.id] ? "<p>360° 项目示意 · 拆解查看技术索引</p>" : "";
+  return `<div class="panel-label">ABSTRACT / 摘要</div><p>${escapeHtml(r.abstract)}</p>${guide}`;
 }
 function setTab(tab: string, sound = true) {
   if (sound && tab === activeTab) return;
@@ -890,7 +903,7 @@ function renderResults() {
     .map((r, i) => ({ r, i }))
     .filter(
       ({ r }) =>
-        (modal !== "saved" || saved.has(r.id)) &&
+        !r.draft && (modal !== "saved" || saved.has(r.id)) &&
         (filter === "全部内容" || r.category === filter) &&
         `${r.id} ${r.title} ${r.en} ${r.department} ${r.lead}`
           .toLowerCase()
@@ -900,7 +913,7 @@ function renderResults() {
     ? results
         .map(
           ({ r, i }) =>
-            `<button class="result-row" data-result="${i}"><span class="result-name"><b>${r.id}</b><span>${escapeHtml(r.title)}<small>${escapeHtml(r.en)}</small></span>${saved.has(r.id) ? "<i>＋</i>" : ""}</span><span>${escapeHtml(r.department)}</span><span>${r.clearance === "RESTRICTED" ? "CATALOG ONLY" : "AUTHORIZED"} <i>↗</i></span></button>`,
+            `<button class="result-row" data-result="${i}"><span class="result-name"><b>${r.id}</b>${ARTWORKS[r.id] ? `<img class="result-thumb" loading="lazy" alt="" src="${workImage(r.id,"thumb")}">` : ""}<span>${escapeHtml(r.title)}<small>${escapeHtml(r.en)}</small></span>${saved.has(r.id) ? "<i>＋</i>" : ""}</span><span>${escapeHtml(r.department)}</span><span>${r.clearance === "RESTRICTED" ? "CATALOG ONLY" : "AUTHORIZED"} <i>↗</i></span></button>`,
         )
         .join("")
     : `<div class="empty-results"><span>∅</span><strong>${modal === "saved" && !searchQuery ? "尚无收藏档案" : "没有匹配的档案"}</strong><p>${modal === "saved" && !searchQuery ? "读取档案时，选择 SAVE ARCHIVE 将其保存在此处。" : "尝试其他名称、编号，或切换栏目分类。"}</p><button data-action="reset-search">${modal === "saved" ? "查看全部内容 →" : "重置检索 →"}</button></div>`;
@@ -1117,7 +1130,7 @@ document.addEventListener("click", (e) => {
         ? () => activeScene.createArtworkModel(records[selected].id)
         : () => activeScene.createAssemblyModel(),
       !motionActive("viewerNavigation"),
-      artwork?.partLabels,
+      viewerLabels(records[selected].id),
     );
     audio.play("page-open");
   }
@@ -1160,9 +1173,23 @@ document.addEventListener("click", (e) => {
         .catch(() => notify("请使用浏览器的全屏快捷键 F11"));
   }
 });
+const consolePanel = createTerminal(published, record => {
+  select(records.indexOf(record));
+  openFile();
+}, () => {
+  prefs.colorTheme = prefs.colorTheme === "dark" ? "light" : "dark";
+  prefs.themeChosen = true;
+  savePrefs();
+});
 document.addEventListener("keydown", (e) => {
-  if (!started) return;
-  if (viewer?.isOpen) return;
+  if (!started || consolePanel.open || viewer?.isOpen) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "Backquote" && !modal && !playground?.active && mode === "archive" && !e.repeat) {
+    e.preventDefault();
+    detailRequest++;
+    clearDetailLoading();
+    consolePanel.showModal();
+    return;
+  }
   if (playground?.active && !modal) {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -1642,7 +1669,7 @@ function completeStartup(silent: boolean) {
     saveAudioPrefs();
   }
   audio.releaseEntry();
-  audio.restartBoot();
+  if (!entry || !quickEntry) audio.restartBoot();
   const fade = motionActive("boot") ? 600 : 0;
   bootStart =
     performance.now() / 1000 -
@@ -1650,7 +1677,7 @@ function completeStartup(silent: boolean) {
   if (!reviewParams.has("time")) bootStart += fade / 1000;
   setMode("boot");
   if (
-    reviewParams.get("scene") === "archive" ||
+    (entry && quickEntry) || reviewParams.get("scene") === "archive" ||
     (!motionActive("boot") && !reviewParams.has("time"))
   )
     setMode("archive");

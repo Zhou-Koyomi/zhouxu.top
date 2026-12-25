@@ -9,13 +9,25 @@ import {
 import { escapeHtml } from "../src/html.ts";
 
 const content = await loadContent();
-test("all forty downloads match the shared content, including the UTF-8 BOM", async () => {
+test("all published downloads match the shared content, including the UTF-8 BOM", async () => {
   for (const record of content.records) {
+    if (record.draft) {
+      await assert.rejects(
+        readFile(
+          new URL(
+            `../public/archives/ZHOUXU-${record.id}.txt`,
+            import.meta.url,
+          ),
+        ),
+        { code: "ENOENT" },
+      );
+      continue;
+    }
     assert.equal(
       (
         await readFile(
           new URL(
-            `../public/archives/RHINE-LAB-${record.id}.txt`,
+            `../public/archives/ZHOUXU-${record.id}.txt`,
             import.meta.url,
           ),
           "utf8",
@@ -63,18 +75,19 @@ const invalidCases = [
     /未知分类/,
   ],
   [
-    "unbalanced columns",
+    "empty column",
     (c) => {
-      c.records[0].category = c.columns[0];
+      for (const r of c.records)
+        if (r.category === c.columns[0]) r.draft = true;
     },
-    /八份档案/,
+    /至少一份公开档案/,
   ],
   [
     "missing record",
     (c) => {
-      c.records.pop();
+      c.records.splice(1, 1);
     },
-    /四十份档案/,
+    /X-002/,
   ],
   [
     "null record",
@@ -155,4 +168,13 @@ test("plain-text punctuation stays literal in HTML and downloadable text", () =>
     "&lt;玻璃&gt; &amp; &quot;实验&quot; &#39;A&#39;",
   );
   assert.ok(archiveText(edited.records[0]).includes(title));
+});
+
+test("a ninth work keeps its ID and may extend a column", () => {
+  const edited = structuredClone(content);
+  edited.records.push({
+    ...edited.records[8],
+    id: "X-" + String(edited.records.length + 1).padStart(3, "0"),
+  });
+  assert.equal(validateContent(edited), edited);
 });

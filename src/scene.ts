@@ -25,8 +25,8 @@ import { applyFilmShader, foldFilm } from "./film-optics";
 import { CardAppearance } from "./appearance";
 import { configureInternalOptics } from "./internal-optics";
 import { DecryptionController } from "./decryption";
-import { fileAtSlot, fileLocation, records } from "./data";
-import { ARTWORKS } from "./works";
+import { columnFiles, fileLocation, records } from "./data";
+import { processSheets, workImage, ARTWORKS } from "./works";
 import {
   cellKey,
   sameCell,
@@ -259,6 +259,7 @@ export class ArchiveScene {
   private pulses: { row: number; lane: number; time: number }[] = [];
   private pendingPulse: ArchiveCell | null = null;
   private selectedSlot = 76;
+  private selectedRecord = 0;
   private detail = 0;
   private targetDetail = 0;
   private reveal = 0;
@@ -735,6 +736,60 @@ export class ArchiveScene {
     meshes.push(label);
     const board = await this.buildArtworkBoard(recordId, false);
     model.add(...board.meshes);
+    const extraTextures: THREE.Texture[] = [];
+    const attachSheet = (texture: THREE.Texture, part: string, z: number) => {
+      extraTextures.push(texture);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const image = texture.image as {width:number;height:number};
+      const ratio = image.width / image.height;
+      const width = Math.min(board.printWidth, board.printHeight * ratio);
+      const sheet = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, width / ratio),
+        new THREE.MeshBasicMaterial({ map:texture, toneMapped:false, side:THREE.DoubleSide, transparent:true }),
+      );
+      sheet.position.set(board.center.x, board.center.y, z);
+      sheet.userData.assemblyPart = part;
+      model.add(sheet);
+      meshes.push(sheet);
+    };
+    const { sketch, ink } = processSheets(recordId);
+    const loadSheet = async (url:string | undefined, part:string, z:number) => {
+      if (!url) return;
+      const texture = await new THREE.TextureLoader().loadAsync(url).catch(() => null);
+      if (texture) attachSheet(texture, part, z);
+    };
+    await Promise.all([loadSheet(sketch,"substrate",0.1562),loadSheet(ink,"optical-lenses",0.1564)]);
+    const stack: Record<string,string[]> = {
+      "X-017":["TypeScript","Three.js / WebGL","Cloudflare Pages"],
+      "X-018":["Zhou-Koyomi","GitHub","Public repositories"],
+      "X-019":["XiaoQ-Companion","ESP32-S3","PCB / layout"],
+      "X-020":["ASP.NET Core 8","LLM / SymPy","EF Core / SQL Server"],
+    };
+    if (stack[recordId]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = Math.round(1024 * board.printHeight / board.printWidth);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#163537";
+      ctx.fillRect(0,0,1024,canvas.height);
+      ctx.scale(1,canvas.height/610);
+      ctx.font = "bold 40px monospace";
+      ctx.fillStyle = "#ffae57";
+      ctx.fillText("TECH INDEX  /  "+recordId,52,86);
+      stack[recordId].forEach((text,i)=>{
+        ctx.fillStyle = "#61857c";
+        ctx.fillRect(52,142+i*140,920,3);
+        ctx.fillStyle = "#eef4ea";
+        ctx.font = "bold 52px monospace";
+        ctx.fillText("0"+(i+1)+"   "+text,52,232+i*140,920);
+      });
+      attachSheet(new THREE.CanvasTexture(canvas),"substrate",0.1563);
+      for(const rail of board.meshes.slice(2)){
+        const metal = rail.material as THREE.MeshPhysicalMaterial;
+        metal.color.setHex(0x779999);
+        metal.metalness = 0.65;
+      }
+    }
     return {
       model,
       board: {
@@ -753,6 +808,7 @@ export class ArchiveScene {
           (mesh.material as THREE.Material).dispose();
         }
         labelTexture.dispose();
+        extraTextures.forEach(t=>t.dispose());
         board.dispose();
       },
     };
@@ -770,7 +826,8 @@ export class ArchiveScene {
     if (!cached) {
       const artwork = ARTWORKS[recordId];
       cached = new THREE.TextureLoader()
-        .loadAsync(artwork.src)
+        .loadAsync(workImage(recordId,"display"))
+        .catch(() => new THREE.TextureLoader().loadAsync(artwork.src))
         .then((texture) => {
           texture.colorSpace = THREE.SRGBColorSpace;
           texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -1026,8 +1083,9 @@ export class ArchiveScene {
         : Promise.resolve();
       void current.then(() => {
         if (ticket !== this.artworkPrefetchTicket) return;
+        const files = columnFiles(fileLocation(index).lane);
         for (const offset of [1, -1]) {
-          const neighbor = records[index + offset];
+          const neighbor = records[files[files.indexOf(index) + offset]];
           if (!neighbor || neighbor.category !== record.category) continue;
           if (ARTWORKS[neighbor.id]) void this.loadArtworkTexture(neighbor.id);
         }
@@ -1055,7 +1113,7 @@ export class ArchiveScene {
     c.fillText("ZHOUXU.TOP", 22, 116);
     c.font = "32px MiSans";
     c.fillStyle = "#878476";
-    c.fillText("ARTWORK ARCHIVE", 25, 174);
+    c.fillText(records[index].category === "工程项目" ? "ENGINEERING" : "ARTWORK ARCHIVE", 25, 174);
     c.fillStyle = "#171713";
     c.font = "bold 130px MiSans";
     c.fillText("NO." + String(index + 1).padStart(3, "0"), 22, 360);
@@ -1109,7 +1167,7 @@ export class ArchiveScene {
     if (mode !== "archive") this.pendingPulse = null;
     this.looping = mode !== "hidden";
     if (!this.looping) {
-      const canonical = fileLocation(fileAtSlot(this.selectedSlot));
+      const canonical = fileLocation(this.selectedRecord);
       this.selectedCell = { lane: canonical.lane, row: canonical.row };
       this.coordinateOrigin = { lane: 0, row: 0 };
       for (const old of this.outgoing) {
@@ -1201,6 +1259,7 @@ export class ArchiveScene {
   private rebaseCoordinates() {
     // Periodically reduce the logical coordinates while preserving every
     // relative position, spring velocity, ripple and idle phase.
+    const period = columnFiles(fileLocation(this.selectedRecord).lane).length;
     const shift = {
       lane:
         Math.abs(this.selectedCell.lane) > 2048
@@ -1208,7 +1267,7 @@ export class ArchiveScene {
           : 0,
       row:
         Math.abs(this.selectedCell.row) > 2048
-          ? Math.floor((this.selectedCell.row - 12) / 8) * 8
+          ? Math.floor((this.selectedCell.row - 12) / period) * period
           : 0,
     };
     if (!shift.lane && !shift.row) return;
@@ -1291,6 +1350,7 @@ export class ArchiveScene {
     // 变体切换必须发生在离场 clone 之后：副本保留旧作品，入场模型显示新作品。
     this.applyArtworkVariant(index);
     this.selectedSlot = next;
+    this.selectedRecord = index;
     this.selectedCell = cell;
     if (changed) {
       this.decryption.select();

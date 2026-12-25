@@ -1,0 +1,56 @@
+.zx-terminal {
+  margin: auto;
+  width: min(92vw, 580px);
+  padding: 24px;
+  color: #eeeae1;
+  background: #191b19;
+  border: 1px solid #686962;
+  border-top: 3px solid #ec851e;
+  font:
+    14px/1.8 Consolas,
+    monospace;
+}
+.zx-terminal::backdrop {
+  background: #12131285;
+  backdrop-filter: blur(5px);
+}
+.zx-terminal header {
+  display: flex;
+  justify-content: space-between;
+  color: #ffa449;
+  letter-spacing: 2px;
+}
+.zx-terminal pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 45vh;
+  user-select: text;
+  margin: 18px 0;
+}
+.zx-terminal label {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid #494c47;
+  padding-top: 12px;
+  color: #ffa449;
+}
+.zx-terminal input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  color: white;
+  font: inherit;
+  outline: none;
+  caret-color: #ffa449;
+}
+.result-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: none;
+}
+[data-layout="portrait"] .result-thumb {
+  display: none;
+}

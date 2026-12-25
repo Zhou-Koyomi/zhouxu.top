@@ -38,7 +38,7 @@ export function validateContent(content) {
     errors.push("categories 与 columns 必须包含相同的五个分类（顺序可以不同）");
   }
   const records = Array.isArray(content.records) ? content.records : [];
-  if (records.length !== 40) errors.push("records：当前阵列要求四十份档案");
+  if (!records.length) errors.push("records：至少一份档案");
   const ids = new Set();
   records.forEach((record, index) => {
     const label = `records[${index}]`;
@@ -49,6 +49,8 @@ export function validateContent(content) {
     for (const key of requiredFields) {
       if (!isText(record[key])) errors.push(`${label}.${key}：必须是非空文本`);
     }
+    if (record.draft !== undefined && typeof record.draft !== "boolean")
+      errors.push(label + ".draft：须为布尔值");
     const expectedId = `X-${String(index + 1).padStart(3, "0")}`;
     if (record.id !== expectedId)
       errors.push(`${label}.id：应为 ${expectedId}，编号须按顺序保持稳定`);
@@ -71,8 +73,11 @@ export function validateContent(content) {
     }
   });
   for (const name of columns) {
-    if (records.filter((record) => record?.category === name).length !== 8) {
-      errors.push(`分类“${name}”：当前阵列要求八份档案`);
+    if (
+      records.filter((record) => record?.category === name && !record.draft)
+        .length === 0
+    ) {
+      errors.push(`分类“${name}”：至少一份公开档案`);
     }
   }
   if (errors.length)
