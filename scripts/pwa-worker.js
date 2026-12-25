@@ -17,7 +17,7 @@ self.addEventListener("install", event => {
       const workers = Array.from({ length: 2 }, async () => {
         while (next < urls.length) {
           const url = urls[next++];
-          const immutable = /\/fonts\/misans-webfont-4\.3\.1\//.test(url) || /\/assets\/[^/]+-[^/]+\.(js|css)$/.test(url);
+          const immutable = /\/archive-assembly\.[a-f0-9]{16}\.glb\.gz$/.test(url) || /\/fonts\/misans-webfont-4\.3\.1\//.test(url) || /\/assets\/[^/]+-[^/]+\.(js|css)$/.test(url);
           if (url.endsWith("/index.html")) {
             // Pages redirects index.html to the directory URL. Keep the release's
             // cache key, but fetch the canonical page without a followed redirect.

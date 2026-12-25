@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { MeshoptDecoder } from "meshoptimizer/decoder";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ArchiveVisibility } from "./archive-visibility";
 import { ArchiveDrawCoverage, ArchiveShadowCoverage } from "./archive-draw-coverage";
 import { InstanceUpdates } from "./instance-updates";
@@ -63,13 +65,35 @@ const ease = (t: number) => {
   t = THREE.MathUtils.clamp(t, 0, 1);
   return t * t * t * (t * (t * 6 - 15) + 10);
 };
-async function loadModelAsset(assetUrl: string) {
-  const loader = new GLTFLoader();
-  const gzUrl = assetUrl.replace(
-    /(archive-(?:cassette|assembly))(?:\.[0-9a-f]+)?\.glb$/,
-    "$1.glb.gz",
-  );
-  if (typeof DecompressionStream === "undefined" || gzUrl === assetUrl)
+// One decoded assembly supplies both views. Keep a material-batched copy for the
+// moving archive array and the original six part groups for the exploded viewer.
+function archiveSurfaces(root: THREE.Group) {
+  const surfaces = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const material = obj.material as THREE.Material;
+    const group = surfaces.get(material) ?? [];
+    group.push(obj.geometry.clone().applyMatrix4(obj.matrixWorld));
+    surfaces.set(material, group);
+  });
+  return Array.from(surfaces, ([material, group]) => {
+    if (group.length === 1) return new THREE.Mesh(group[0], material);
+    // Blender omits UVs for untextured parts sharing a material with UV parts.
+    if (group.some(g => g.hasAttribute("uv"))) {
+      for (const g of group) if (!g.hasAttribute("uv"))
+        g.setAttribute("uv",new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2),2));
+    }
+    const merged = mergeGeometries(group);
+    if (!merged) throw new Error("Incompatible assembly surfaces: "+material.name);
+    return new THREE.Mesh(merged,material);
+  });
+}
+
+async function loadModelAsset() {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const assetUrl = publicAsset("assets/archive-assembly.glb");
+  const gzUrl = publicAsset("assets/archive-assembly.glb.gz");
+  if (typeof DecompressionStream === "undefined" || !MeshoptDecoder.supported)
     return loader.loadAsync(assetUrl);
   try {
     const response = await fetch(gzUrl, {priority:"high", signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(30000) : undefined});
@@ -121,7 +145,7 @@ export class ArchiveScene {
     this.model.clear();
     this.outgoing = [];
     this.instances = [];
-    this.assemblyTemplate?.then(disposeThreeTree).catch(() => {});
+    if (this.assemblyTemplate) disposeThreeTree(this.assemblyTemplate);
     this.assemblyTemplate = undefined;
     this.light.shadow.map?.dispose();
     for (const pass of this.composer.passes) pass.dispose();
@@ -386,11 +410,11 @@ export class ArchiveScene {
     this.composer.addPass(this.output);
     this.bindPointer();
   }
-  async load(assetUrl = publicAsset("assets/archive-cassette.glb")) {
+  async load() {
     this.labelMark.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(labelMarkSvg)}`;
     await this.labelMark.decode();
     const [gltf,visit] = await Promise.all([
-      loadModelAsset(assetUrl),
+      loadModelAsset(),
       this.filmCue ? loadVisit(this.renderer.capabilities.getMaxAnisotropy()) : undefined,
     ]);
     this.visit=visit;
@@ -403,20 +427,15 @@ export class ArchiveScene {
     visit?.lighting?.finish.install(this.output);
     if (visit?.lighting) this.scene.add(visit.lighting.finish.wall);
     gltf.scene.updateMatrixWorld(true);
-    const meshes: THREE.Mesh[] = [];
-    gltf.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) meshes.push(o);
-    });
+    this.assemblyTemplate = gltf.scene;
+    const meshes = archiveSurfaces(gltf.scene);
     const count = LOOP_COLUMNS * LOOP_ROWS;
     for (let index = 0; index < count; index++) {
       const cell = poolCell(index);
       this.cells.push(cell);
     }
     for (const mesh of meshes) {
-      const geom = mesh.geometry
-        .clone()
-        .applyMatrix4(mesh.matrixWorld)
-        .scale(1, 1, 1);
+      const geom = mesh.geometry;
       const source = mesh.material as THREE.MeshStandardMaterial;
       const name = source.name.replace(/\.\d+$/, "");
       if (visit?.rotors && !stockShell.has(name)) continue;
@@ -598,18 +617,10 @@ export class ArchiveScene {
     this.loaded = true;
   }
 
-  private assemblyTemplate?: Promise<THREE.Group>;
+  private assemblyTemplate?: THREE.Group;
   async createAssemblyModel() {
-    this.assemblyTemplate ??= loadModelAsset(publicAsset("assets/archive-assembly.glb"))
-      .then((gltf) => {
-        gltf.scene.updateMatrixWorld(true);
-        return gltf.scene;
-      })
-      .catch((error) => {
-        this.assemblyTemplate = undefined;
-        throw error;
-      });
-    const template = await this.assemblyTemplate;
+    const template = this.assemblyTemplate;
+    if (!template) throw new Error("Archive scene has been released");
     const model = new THREE.Group();
     const meshes: THREE.Mesh[] = [];
     template.traverse((object) => {
@@ -677,16 +688,8 @@ export class ArchiveScene {
   async createArtworkModel(recordId: string) {
     const artwork = ARTWORKS[recordId];
     if (!artwork) throw new Error(`Unknown artwork ${recordId}`);
-    this.assemblyTemplate ??= loadModelAsset(publicAsset("assets/archive-assembly.glb"))
-      .then((gltf) => {
-        gltf.scene.updateMatrixWorld(true);
-        return gltf.scene;
-      })
-      .catch((error) => {
-        this.assemblyTemplate = undefined;
-        throw error;
-      });
-    const template = await this.assemblyTemplate;
+    const template = this.assemblyTemplate;
+    if (!template) throw new Error("Archive scene has been released");
     const model = new THREE.Group();
     const meshes: THREE.Mesh[] = [];
     template.traverse((object) => {

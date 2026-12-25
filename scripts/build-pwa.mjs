@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 const root = resolve("dist");
 const all = await readdir(root, { recursive: true });
-// Precache the interactive shell, compressed models, local previews (in JS),
+// Precache the interactive shell, shared compressed model, local previews (in JS),
 // audio and text exports. Experimental film packs are fetched only in film mode.
 const files = all
   .map((path) => path.replaceAll("\\", "/"))
@@ -13,7 +13,8 @@ const files = all
       path === "gallery/index.html" ||
       path === "manifest.webmanifest" ||
       path === "favicon.svg" ||
-      /^assets\/.*\.(js|css|glb\.gz)$/.test(path) ||
+      /^assets\/.*\.(js|css)$/.test(path) ||
+      /^assets\/archive-assembly\.[a-f0-9]{16}\.glb\.gz$/.test(path) ||
       /^(icons|archives|licenses)\/[^/]+\.[^/]+$/.test(path) ||
       /^fonts\/misans-webfont-4\.3\.1\/[^/]+\/0\.woff2$/.test(path) ||
       /^audio\/(atmosphere|motif|pulse)\.ogg$/.test(path),
