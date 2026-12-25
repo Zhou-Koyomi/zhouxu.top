@@ -79,6 +79,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 import { logo, brandHeading } from "./brand";
 
+document.getElementById("first-paint")?.remove();
 $("#stage").innerHTML = `
   <div id="three-scene" class="three-scene"></div>
   <div class="scene-atmosphere archive-atmosphere"></div>
@@ -1682,7 +1683,7 @@ function completeStartup(silent: boolean) {
   }, fade);
   requestAnimationFrame(frame);
   // Cache only the offline essentials after startup.
-  setTimeout(() => void initPwa(notify), 5000);
+  setTimeout(() => void initPwa(notify), 12000);
 }
 updateSelection();
 setupCursor();

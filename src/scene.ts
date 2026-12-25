@@ -842,7 +842,8 @@ export class ArchiveScene {
 
   private async sharpenPrint(id: string, texture: THREE.Texture, request: AbortController) {
     if (texture.userData.sharp || ARTWORKS[id].src.endsWith(".svg")) return;
-    const timer = setTimeout(() => request.abort(), 15000);
+    // A slow connection can take tens of seconds. Selection changes still cancel immediately.
+    const timer = setTimeout(() => request.abort(), 90000);
     try {
       const response = await fetch(workImage(id, "display"), {signal:request.signal, priority:"high"});
       if (!response.ok) return;

@@ -385,11 +385,16 @@ export class TerminalAudio {
   // the audio device only from a real click or keyboard activation.
   prepareMusic() {
     if (this.musicData) return Promise.resolve(this.musicData);
-    this.fetching ??= Promise.all(STEMS.map(async name => {
-      const response = await fetch(assetUrl(`audio/${name}.ogg`));
-      if (!response.ok) throw new Error(`Music ${name}: ${response.status}`);
-      return await response.arrayBuffer();
-    })).then(data => this.musicData = data).finally(() => { this.fetching = undefined; });
+    // Leave room for the current artwork even on a serialized connection.
+    this.fetching ??= (async () => {
+      const data: ArrayBuffer[] = [];
+      for (const name of STEMS) {
+        const response = await fetch(assetUrl(`audio/${name}.ogg`), { priority: "low" });
+        if (!response.ok) throw new Error(`Music ${name}: ${response.status}`);
+        data.push(await response.arrayBuffer());
+      }
+      return data;
+    })().then(data => this.musicData = data).finally(() => { this.fetching = undefined; });
     return this.fetching;
   }
   restartBoot() {

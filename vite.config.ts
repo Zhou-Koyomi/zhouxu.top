@@ -49,6 +49,21 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     {
       name: "standalone-gallery",
+      transformIndexHtml: {
+        order: "post",
+        handler(html) {
+          if (mode === "wallpaper") return html;
+          const strip = ["X-009","X-014","X-016"].filter(id => previews[id]).map(id =>
+            `<img src="${previews[id]}" alt="" style="width:min(25vw,104px);height:min(32vw,136px);object-fit:cover">`
+          ).join("");
+          // In a serialized connection render the entry link and first images
+          // before the much larger model transfer, without delaying JS execution.
+          const css = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
+          for (const tag of css) html = html.replace(tag,"");
+          return html.replace("<!-- artwork-strip -->",strip)
+            .replace('<link rel="preload"', css.join("") + '<link rel="preload"');
+        }
+      },
       configureServer(server) {
         server.middlewares.use("/gallery/", (_req, res) => {
           res.setHeader("Content-Type", "text/html;charset=utf-8");
