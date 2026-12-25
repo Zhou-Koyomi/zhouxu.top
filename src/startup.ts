@@ -26,6 +26,7 @@ export class StartupGate {
     this.status = root.querySelector<HTMLElement>(".entry-status")!;
     root.addEventListener("click", event => {
       event.stopPropagation();
+      if ((event.target as Element).closest("a")) return;
       if ((event.target as Element).closest(".entry-silent")) {
         this.request++;
         options.cancel();
@@ -38,7 +39,7 @@ export class StartupGate {
     root.addEventListener("keydown", event => {
       event.stopPropagation();
       if (event.key === "Tab") {
-        const buttons = [this.button, this.quick, this.silent].filter(button => !button.disabled && !button.hidden);
+        const buttons = [...root.querySelectorAll<HTMLElement>("button:enabled:not([hidden]), a[href]")];
         if (!buttons.length) { event.preventDefault(); return; }
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         event.preventDefault();

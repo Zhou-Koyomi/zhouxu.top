@@ -126,6 +126,9 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
   },
 };
 
+declare const __WORK_PREVIEWS__: Record<string, string>;
+export function workPreview(id:string) { return __WORK_PREVIEWS__[id] ?? workImage(id,"thumb"); }
+
 export function workImage(id: string, tier: "display" | "thumb") {
   const original = ARTWORKS[id].src;
   return original.endsWith(".svg") ? original : `/works/${tier}/${id}.webp`;

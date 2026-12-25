@@ -30,7 +30,7 @@ import {
 } from "@kitlangton/rolling-number";
 import { ArchiveScene } from "./scene";
 import { ModelViewer } from "./model-viewer";
-import { viewerLabels, processSheets, workImage, ARTWORKS } from "./works";
+import { viewerLabels, processSheets, workPreview, ARTWORKS } from "./works";
 import { ContentTransition, SurfaceTransition } from "./ui-transitions";
 import { BootSequence } from "./boot";
 import { wrap, type ArchiveNavigation } from "./archive-loop";
@@ -344,6 +344,7 @@ const entry = !isWallpaper && !reviewEntry
   : undefined;
 if (entry) {
   audio.holdForEntry();
+  loading.append($("#gallery-link"));
 }
 let audioPreview = false,
   audioPreviewRequest = 0;
@@ -583,14 +584,12 @@ function setMode(next: Mode) {
 }
 function select(index: number, navigation?: ArchiveNavigation) {
   detailRequest++;
-  clearDetailLoading();
   if (!records[index] || records[index].draft) return;
   selected = index;
   columnMemory[fileLocation(selected).lane] = selected;
   if (mode === "detail") setMode("archive");
   activeTab = "overview";
   scene?.select(selected, navigation);
-  if (started) scene?.scheduleArtworkNeighbors(selected);
   updateSelection(navigation);
   const columnMove =
     navigation && "axis" in navigation && navigation.axis === "lane";
@@ -693,38 +692,15 @@ function replayBootAfterModal(forcePreview: boolean) {
   if (!forcePreview) audio.play("ui-tick");
 }
 let detailRequest = 0;
-let detailNotice = 0;
-function clearDetailLoading() {
-  window.clearTimeout(detailNotice);
-  $(".read-file").removeAttribute("aria-busy");
-}
 function openFile() {
-  if (!ready) return;
+  if (!ready || modal) return;
   const index = selected;
   const request = ++detailRequest;
-  const enter = () => {
+  closeModal(() => {
     if (request !== detailRequest || selected !== index) return;
-    clearDetailLoading();
-    if (modal) return;
-    closeModal(() => {
-      if (request !== detailRequest || selected !== index) return;
-      setMode("detail");
-      audio.play("open");
-    });
-  };
-  if (scene && ARTWORKS[records[index].id]) {
-    // The archive card intentionally hides its previous print while the new
-    // image is pending. Entering detail in that gap would show an empty card,
-    // so wait for this record's texture before opening the detail.
-    $(".read-file").setAttribute("aria-busy", "true");
-    window.clearTimeout(detailNotice);
-    detailNotice = window.setTimeout(() => {
-      if (request === detailRequest) notify("正在读取画作图像…");
-    }, 300);
-    void scene.waitForArtwork(index).then(enter, enter);
-    return;
-  }
-  enter();
+    setMode("detail");
+    audio.play("open");
+  });
 }
 function toggleSaved() {
   const id = records[selected].id;
@@ -764,7 +740,7 @@ function renderDetail() {
   <div class="detail-tabs" role="tablist"><button id="tab-overview" class="active" role="tab" aria-controls="tab-panel" aria-selected="true" data-tab="overview">01 <span>概述</span></button><button id="tab-notes" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="notes">02 <span>详细内容</span></button><button id="tab-history" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="history">03 <span>访问日志</span></button><i class="tab-indicator" aria-hidden="true"></i></div>
   <div id="tab-panel" class="tab-panel" role="tabpanel">${overview()}</div>
   <div class="detail-actions"><div class="detail-actions-main"><button class="solid-button" data-action="bookmark">${saved.has(r.id) ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE"}<span>${saved.has(r.id) ? "已收藏" : "收藏档案"}</span></button>${art ? `<a class="export-button download-button" href="${art.src}" download="${escapeHtml(art.title)}${artExt}" aria-label="下载 ${escapeHtml(art.title)} 原图">下载原图 <span>↓</span></a>` : ""}</div><a class="export-button" href="${assetUrl(`archives/ZHOUXU-${r.id}.txt`)}" download="ZHOUXU-${r.id}.txt" aria-label="导出 ${r.id} 档案">EXPORT <span>↓</span></a></div>
-  <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button><span>${String(published.indexOf(r) + 1).padStart(3, "0")} / ${String(published.length).padStart(3, "0")}</span></div>`;
+  <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button>${!isWallpaper && r.category === "视觉作品" ? `<a href="/gallery/#${r.id}">轻量画廊 ↗</a>` : ""}<span>${String(published.indexOf(r) + 1).padStart(3, "0")} / ${String(published.length).padStart(3, "0")}</span></div>`;
   $("#detail-content").setAttribute("tabindex", "-1");
   $('[data-action="bookmark"]').setAttribute(
     "aria-pressed",
@@ -913,7 +889,7 @@ function renderResults() {
     ? results
         .map(
           ({ r, i }) =>
-            `<button class="result-row" data-result="${i}"><span class="result-name"><b>${r.id}</b>${ARTWORKS[r.id] ? `<img class="result-thumb" loading="lazy" alt="" src="${workImage(r.id,"thumb")}">` : ""}<span>${escapeHtml(r.title)}<small>${escapeHtml(r.en)}</small></span>${saved.has(r.id) ? "<i>＋</i>" : ""}</span><span>${escapeHtml(r.department)}</span><span>${r.clearance === "RESTRICTED" ? "CATALOG ONLY" : "AUTHORIZED"} <i>↗</i></span></button>`,
+            `<button class="result-row" data-result="${i}"><span class="result-name"><b>${r.id}</b>${ARTWORKS[r.id] ? `<img class="result-thumb" loading="lazy" alt="" src="${workPreview(r.id)}">` : ""}<span>${escapeHtml(r.title)}<small>${escapeHtml(r.en)}</small></span>${saved.has(r.id) ? "<i>＋</i>" : ""}</span><span>${escapeHtml(r.department)}</span><span>${r.clearance === "RESTRICTED" ? "CATALOG ONLY" : "AUTHORIZED"} <i>↗</i></span></button>`,
         )
         .join("")
     : `<div class="empty-results"><span>∅</span><strong>${modal === "saved" && !searchQuery ? "尚无收藏档案" : "没有匹配的档案"}</strong><p>${modal === "saved" && !searchQuery ? "读取档案时，选择 SAVE ARCHIVE 将其保存在此处。" : "尝试其他名称、编号，或切换栏目分类。"}</p><button data-action="reset-search">${modal === "saved" ? "查看全部内容 →" : "重置检索 →"}</button></div>`;
@@ -1186,7 +1162,6 @@ document.addEventListener("keydown", (e) => {
   if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === "Backquote" && !modal && !playground?.active && mode === "archive" && !e.repeat) {
     e.preventDefault();
     detailRequest++;
-    clearDetailLoading();
     consolePanel.showModal();
     return;
   }
@@ -1639,7 +1614,7 @@ async function start() {
   } catch (error) {
     console.error(error);
     $("#loading").innerHTML =
-      '<div class="error-state"><strong>CONNECTION INTERRUPTED</strong><p>三维档案资源未能载入。请确认浏览器已启用硬件加速，然后重新连接。</p><button onclick="location.reload()">RECONNECT →</button></div>';
+      '<div class="error-state"><strong>CONNECTION INTERRUPTED</strong><p>三维档案资源未能载入。请确认浏览器已启用硬件加速，然后重新连接。</p><a href="/gallery/">直接看作品 ↗</a> · <button onclick="location.reload()">RECONNECT →</button></div>';
   }
 }
 
@@ -1663,6 +1638,7 @@ function preloadOpeningFonts() {
 function completeStartup(silent: boolean) {
   if (started || !ready) return;
   started = true;
+  $("#gallery-link").remove();
   if (silent) {
     prefs.sound = false;
     prefs.music = false;
@@ -1705,9 +1681,8 @@ function completeStartup(silent: boolean) {
     }
   }, fade);
   requestAnimationFrame(frame);
-  // Do not compete with entry audio/font downloads. Full offline installation
-  // begins after startup is complete and remains atomic.
-  setTimeout(() => void initPwa(notify), 1500);
+  // Cache only the offline essentials after startup.
+  setTimeout(() => void initPwa(notify), 5000);
 }
 updateSelection();
 setupCursor();

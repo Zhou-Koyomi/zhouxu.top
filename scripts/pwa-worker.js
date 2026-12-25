@@ -5,28 +5,27 @@ const PREFIX = `rhine-lab:${new URL(self.registration.scope).pathname}:`;
 const CACHE = PREFIX + VERSION;
 const urls = FILES.map(path => new URL(path, self.registration.scope).href);
 const allowed = new Set(urls);
-const index = new URL("index.html", self.registration.scope).href;
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(CACHE);
-      // Limit connections so a complete font family does not flood the page.
+      // Keep background installation below interactive requests.
       // Keep successful files private until every resource is present; failure
       // still deletes this entire release and leaves the active release intact.
       let next = 0;
-      const workers = Array.from({ length: 6 }, async () => {
+      const workers = Array.from({ length: 2 }, async () => {
         while (next < urls.length) {
           const url = urls[next++];
-          const immutable = /\/fonts\/misans-webfont-4\.3\.1\//.test(url) || /\/assets\/archive-(cassette|assembly)\.[a-f0-9]{16}\.glb$/.test(url);
-          if (url === index) {
+          const immutable = /\/fonts\/misans-webfont-4\.3\.1\//.test(url) || /\/assets\/[^/]+-[^/]+\.(js|css)$/.test(url);
+          if (url.endsWith("/index.html")) {
             // Pages redirects index.html to the directory URL. Keep the release's
             // cache key, but fetch the canonical page without a followed redirect.
-            const response = await fetch(new Request(self.registration.scope, { cache: "no-cache" }));
+            const response = await fetch(new Request(new URL("./",url).href, { cache: "no-cache", priority:"low" }));
             if (!response.ok) throw new Error(`Homepage download failed: ${response.status}`);
             await cache.put(url, response);
           } else {
-            await cache.add(new Request(url, { cache: immutable ? "default" : "no-cache" }));
+            await cache.add(new Request(url, { cache: immutable ? "force-cache" : "no-cache", priority:"low" }));
           }
         }
       });
@@ -55,9 +54,8 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
   url.search = "";
   url.hash = "";
-  const navigation = event.request.mode === "navigate" &&
-    (url.href === self.registration.scope || url.href === index);
-  const key = navigation ? index : url.href;
+  const navigation = event.request.mode === "navigate";
+  const key = navigation && url.pathname.endsWith("/") ? new URL("index.html",url).href : url.href;
   if (!allowed.has(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);

@@ -36,7 +36,7 @@
 ## 配图与创作过程
 
 1. 原图放入 public/works，例如 X-041.jpg。在 src/works.ts 的 ARTWORKS 按既有条目登记尺寸、标题和原图地址。
-2. 使用装有 Pillow 的 Python 执行 `python scripts/prepare-works.py`。提交 thumb 下的 360px 缩略图和 display 下的 1600px 展示图。矢量图复用原文件。替换图片时同样重新生成。
+2. 使用装有 Pillow 的 Python 执行 `python scripts/prepare-works.py`。一并提交 preview 下的 224px 内嵌预览、thumb 下的 360px 画廊缩略图和 display 下的 1440px 展示图。构建自动生成 /gallery/ 轻量画廊，打开作品后才加载展示图。增删预览图后请重启开发服务。矢量图复用原文件。替换图片时同样重新生成。
 3. 过程稿可选。在 src/process 下放入 X-016-sketch.png 和 X-016-ink.png 等网页副本（也支持 jpg、webp），每阶段选择一个扩展名。建议长边不超过 2048px。构建时自动识别，在 360° 拆解中查看。请保留原始分层工程文件在本地。
 4. 执行 `npm run build`、`npm run check:content`、`node --experimental-strip-types scripts/check-loop.mjs` 和 `node --experimental-strip-types scripts/check-archive.mjs`。
 

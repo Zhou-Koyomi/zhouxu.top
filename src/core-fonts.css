@@ -1,0 +1,33 @@
+/* Keep the original MiSans Latin/numeral faces. CJK uses the platform font without a waterfall of font shards. */
+@font-face {
+  font-family: "MiSans";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("/fonts/misans-webfont-4.3.1/light/0.woff2") format("woff2");
+  unicode-range: U+0020-007A;
+}
+@font-face {
+  font-family: "MiSans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/misans-webfont-4.3.1/regular/0.woff2") format("woff2");
+  unicode-range: U+0020-007A;
+}
+@font-face {
+  font-family: "MiSans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/misans-webfont-4.3.1/demibold/0.woff2") format("woff2");
+  unicode-range: U+0020-007A;
+}
+@font-face {
+  font-family: "MiSans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/misans-webfont-4.3.1/bold/0.woff2") format("woff2");
+  unicode-range: U+0020-007A;
+}

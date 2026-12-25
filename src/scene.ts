@@ -26,7 +26,7 @@ import { CardAppearance } from "./appearance";
 import { configureInternalOptics } from "./internal-optics";
 import { DecryptionController } from "./decryption";
 import { columnFiles, fileLocation, records } from "./data";
-import { processSheets, workImage, ARTWORKS } from "./works";
+import { processSheets, workImage, workPreview, ARTWORKS } from "./works";
 import {
   cellKey,
   sameCell,
@@ -72,7 +72,7 @@ async function loadModelAsset(assetUrl: string) {
   if (typeof DecompressionStream === "undefined" || gzUrl === assetUrl)
     return loader.loadAsync(assetUrl);
   try {
-    const response = await fetch(gzUrl);
+    const response = await fetch(gzUrl, {priority:"high", signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(30000) : undefined});
     if (!response.ok) throw new Error(`GLB gzip: ${response.status}`);
     const compressed = await response.arrayBuffer();
     const bytes = new Uint8Array(compressed, 0, 2);
@@ -111,9 +111,10 @@ export class ArchiveScene {
   dispose() {
     this.inputEvents.abort();
     this.cancelPointer();
-    if (this.artworkPrefetchTimer !== undefined)
-      clearTimeout(this.artworkPrefetchTimer);
-    this.artworkPrefetchTicket++;
+    this.boardTicket++;
+    this.imageRequest?.abort();
+    for (const pending of this.artworkTextures.values()) void pending.then(tex => tex.dispose());
+    this.artworkTextures.clear();
     disposeThreeTree(this.scene);
     this.appearance.disposeSources();
     this.visit?.dispose();
@@ -676,7 +677,7 @@ export class ArchiveScene {
   async createArtworkModel(recordId: string) {
     const artwork = ARTWORKS[recordId];
     if (!artwork) throw new Error(`Unknown artwork ${recordId}`);
-    this.assemblyTemplate ??= loadModelAsset("/assets/archive-assembly.glb")
+    this.assemblyTemplate ??= loadModelAsset(publicAsset("assets/archive-assembly.glb"))
       .then((gltf) => {
         gltf.scene.updateMatrixWorld(true);
         return gltf.scene;
@@ -821,33 +822,53 @@ export class ArchiveScene {
   // dissolve=true 时材质启用 alphaHash：主场景每帧外观插值写入的 opacity
   // 变成溶出覆盖率，展板随抽卡/归位显现消失，且不被 appearance 的 dispose 误删纹理。
   private artworkTextures = new Map<string, Promise<THREE.Texture>>();
+  // Share one texture per work. Updating its image also sharpens the 360° viewer.
   private loadArtworkTexture(recordId: string) {
     let cached = this.artworkTextures.get(recordId);
     if (!cached) {
-      const artwork = ARTWORKS[recordId];
       cached = new THREE.TextureLoader()
-        .loadAsync(workImage(recordId,"display"))
-        .catch(() => new THREE.TextureLoader().loadAsync(artwork.src))
-        .then((texture) => {
+        .loadAsync(workPreview(recordId))
+        .catch(() => this.artworkFallbackTexture(ARTWORKS[recordId].title))
+        .then(texture => {
           texture.colorSpace = THREE.SRGBColorSpace;
           texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+          texture.userData.recordId = recordId;
           return texture;
-        })
-        // 作品图缺失时退回占位画面，查看器照常打开。
-        .catch(() => this.artworkFallbackTexture(artwork.title));
+        });
       this.artworkTextures.set(recordId, cached);
     }
     return cached;
+  }
+
+  private async sharpenPrint(id: string, texture: THREE.Texture, request: AbortController) {
+    if (texture.userData.sharp || ARTWORKS[id].src.endsWith(".svg")) return;
+    const timer = setTimeout(() => request.abort(), 15000);
+    try {
+      const response = await fetch(workImage(id, "display"), {signal:request.signal, priority:"high"});
+      if (!response.ok) return;
+      const url = URL.createObjectURL(await response.blob());
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (request.signal.aborted) return;
+        texture.image = image;
+        texture.needsUpdate = true;
+        texture.userData.sharp = true;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      // Keep the embedded preview. Reselecting retries without downloading the original.
+    } finally {
+      clearTimeout(timer);
+    }
   }
   private async buildArtworkBoard(recordId: string, dissolve: boolean) {
     const artwork = ARTWORKS[recordId];
     if (!artwork) throw new Error(`Unknown artwork ${recordId}`);
     const texture = await this.loadArtworkTexture(recordId);
-    const image = texture.image as { width?: number; height?: number };
-    const aspect =
-      image.width && image.height
-        ? image.width / image.height
-        : artwork.width / artwork.height;
+    const aspect = artwork.width / artwork.height;
     const backMaterial = new THREE.MeshStandardMaterial({
       color: "#eae5dc",
       roughness: 0.7,
@@ -992,8 +1013,7 @@ export class ArchiveScene {
   private mainBoard?: Awaited<ReturnType<ArchiveScene["buildArtworkBoard"]>>;
   private artworkPreviewActive: boolean | null = null;
   private boardTicket = 0;
-  private artworkPrefetchTimer?: ReturnType<typeof setTimeout>;
-  private artworkPrefetchTicket = 0;
+  private imageRequest?: AbortController;
   // In the archive column the selected cassette is seen through thick frosted
   // glass at a grazing angle, which hides the inset print. Show the artwork
   // just in front of the card while browsing; in detail restore its original
@@ -1025,11 +1045,10 @@ export class ArchiveScene {
   private applyArtworkVariant(index: number) {
     const id = records[index]?.id as string | undefined;
     const artwork = id ? ARTWORKS[id] : undefined;
+    this.imageRequest?.abort();
     const ticket = ++this.boardTicket;
     for (const child of this.model.children) {
       // Never leave the previous record's print visible under the new label.
-      // Cached images resolve as a microtask, before the next paint; a cold
-      // image hides the board until its own texture is ready.
       if (child.userData.artworkBoard) child.visible = false;
       else if (this.artworkHiddenSurfaces.has(child.userData.surface as string))
         child.visible = !artwork;
@@ -1039,6 +1058,7 @@ export class ArchiveScene {
       if (!label.userData.surface) label.position.z = 0.255;
       return;
     }
+    const request = this.imageRequest = new AbortController();
     this.mainBoardPromise ??= this.buildArtworkBoard(id, false).then((board) => {
       // 标签必须是 this.model 的最后一个 child（select 的离场副本按此取标签）。
       const label = this.model.children[this.model.children.length - 1];
@@ -1055,48 +1075,13 @@ export class ArchiveScene {
     void Promise.all([this.mainBoardPromise, this.loadArtworkTexture(id)]).then(
       ([board, texture]) => {
         if (ticket !== this.boardTicket) return;
-        const image = texture.image as { width?: number; height?: number };
-        board.layout(
-          image.width && image.height
-            ? image.width / image.height
-            : artwork.width / artwork.height,
-          texture,
-        );
+        board.layout(artwork.width / artwork.height, texture);
+        void this.sharpenPrint(id, texture, request);
         for (const mesh of board.meshes) mesh.visible = true;
         this.artworkPreviewActive = null;
         this.syncArtworkPreview();
       },
     );
-  }
-  /** Warm only this column's neighbours once the selected print is ready. */
-  scheduleArtworkNeighbors(index: number) {
-    const ticket = ++this.artworkPrefetchTicket;
-    if (this.artworkPrefetchTimer !== undefined)
-      clearTimeout(this.artworkPrefetchTimer);
-    this.artworkPrefetchTimer = setTimeout(() => {
-      this.artworkPrefetchTimer = undefined;
-      if (ticket !== this.artworkPrefetchTicket) return;
-      const record = records[index];
-      if (!record) return;
-      const current = ARTWORKS[record.id]
-        ? this.loadArtworkTexture(record.id)
-        : Promise.resolve();
-      void current.then(() => {
-        if (ticket !== this.artworkPrefetchTicket) return;
-        const files = columnFiles(fileLocation(index).lane);
-        for (const offset of [1, -1]) {
-          const neighbor = records[files[files.indexOf(index) + offset]];
-          if (!neighbor || neighbor.category !== record.category) continue;
-          if (ARTWORKS[neighbor.id]) void this.loadArtworkTexture(neighbor.id);
-        }
-      });
-    }, 120);
-  }
-  /** Resolve when the selected record's print can be shown in the detail. */
-  async waitForArtwork(index: number) {
-    const id = records[index]?.id;
-    if (!id || !ARTWORKS[id]) return;
-    await this.loadArtworkTexture(id);
   }
   private drawArtworkLabel(
     target: HTMLCanvasElement,
@@ -2588,6 +2573,9 @@ export class ArchiveScene {
       pendingPulse: this.pendingPulse ? { ...this.pendingPulse } : null,
       pulses: this.pulses.map((pulse) => ({ ...pulse })),
       referenceTime: Math.round((this.scanTime + 5) * 100) / 100,
+      artwork: this.mainBoard?.print.visible
+        ? this.mainBoard.print.material[4].map?.userData
+        : null,
       selectedSlot: this.selectedSlot,
       selectedLane: Math.floor(this.selectedSlot / 32),
       selectedCell: { ...this.selectedCell },
