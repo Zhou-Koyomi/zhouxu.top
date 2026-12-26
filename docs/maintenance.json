@@ -1,0 +1,242 @@
+[
+  {
+    "id": "P01",
+    "track": "性能",
+    "title": "先测清首页和 360° 的等待时间",
+    "state": "done",
+    "evidence": "2026-12-26 在 4f07fc9 网站构建上完成 P01。两种视口各三组冷热启动，12/12 通过，断网后 36 次进入、拆解和重组，新增模型请求 0。原始数据及测量定义见 verification/P01-loading.json 和 verification/P01.md。",
+    "deps": [],
+    "action": "在 scripts/ 增加可重复运行的浏览器测试。分开记录首屏绘制、首次可进入、点开档案到预览、首次及再次进入查看器，不依赖个人电脑路径。",
+    "accept": "桌面 1280×720 和手机 390×844 各跑 3 次冷启动、3 次热启动，保存原始时间和中位数。首页后断网，X-001 → X-009 → X-001 均能拆解、重组，新增 GLB 请求为 0。",
+    "files": [
+      "src/scene.ts",
+      "src/model-viewer.ts",
+      "scripts/check-loading.py",
+      "scripts/check-assembly.mjs"
+    ]
+  },
+  {
+    "id": "C01",
+    "track": "内容",
+    "title": "校正已过期的站点介绍和研究笔记",
+    "state": "todo",
+    "deps": [],
+    "action": "核对 X-003 快捷入口、X-017 站点介绍与 X-026 图片加载笔记。保留一次旧图问题的复盘，补上现在的内嵌预览、后台换图和取消过期请求。同步核对 README 和旧版每列八份的维护说明。",
+    "accept": "文案不再把等待大图、相邻预取当成现状。X-017 去掉占位句，X-003 能带人找到画廊。三份 TXT 与页面一致，已发布编号不变。",
+    "files": [
+      "content/archives.json",
+      "src/scene.ts",
+      "src/main.ts",
+      "README.md",
+      "AGENTS.md"
+    ]
+  },
+  {
+    "id": "P02",
+    "track": "性能",
+    "title": "检查弱网时的重复下载和重试",
+    "state": "todo",
+    "deps": ["P01"],
+    "action": "按 P01 的请求记录排查音频失败重试、离线安装、模型超时回退与图片竞争。先复现，再只修复影响最大的一项。",
+    "accept": "模拟断网 30 秒、音频 503 和大图延迟 20 秒，分别记录请求次数。交互不触发连续重试，恢复联网后能重试，预览与档案详情可用。",
+    "files": [
+      "src/audio.ts",
+      "src/pwa.ts",
+      "scripts/pwa-worker.js",
+      "src/scene.ts"
+    ]
+  },
+  {
+    "id": "C02",
+    "track": "内容",
+    "title": "新增研究笔记《为什么打开 360° 还要再下载一次？》",
+    "state": "todo",
+    "deps": ["P01"],
+    "action": "从 X-017 链到这篇笔记。用两份模型的下载过程、六组部件、共享模型、断网验证讲清改变。优先使用当前仍预留的 X-027。",
+    "accept": "复核旧资源与新版产物大小，注明测试条件、采样次数及仍有本地初始化开销。引用代码和对照结果，不用单次耗时承诺所有设备。",
+    "files": [
+      "scripts/pack-assembly.mjs",
+      "scripts/check-assembly.mjs",
+      "src/scene.ts",
+      "content/archives.json"
+    ]
+  },
+  {
+    "id": "P03",
+    "track": "性能",
+    "title": "按实测结果优化最慢的一段",
+    "state": "todo",
+    "deps": ["P01", "P02"],
+    "action": "如果主要等网络，试验推迟非首屏脚本或减少关键请求。如果主要等渲染，用空闲时准备查看器或预编译材质做对照。每次只试一个变化。",
+    "accept": "用 P01 同设备同网络对照。建议目标为瓶颈阶段中位数缩短 20%，其余关键阶段不劣化超过 10%。检查模型外观、内存、退出与复开；没有收益则保留测量结论，撤掉实验改动。",
+    "files": [
+      "src/main.ts",
+      "src/scene.ts",
+      "src/model-viewer.ts",
+      "vite.config.ts"
+    ]
+  },
+  {
+    "id": "C03",
+    "track": "内容",
+    "title": "把 X-019 和 X-020 写成可读的项目案例",
+    "state": "todo",
+    "deps": [],
+    "action": "用已有项目档案与可核验的公开仓库说明整理小 Q 和数学分析服务。各写一段使用场景、工作流程、已验证能力和现阶段限制。",
+    "accept": "两项各有可核验来源，原型、示意图与已实现功能明确区分。不虚构效果、用户数或个人贡献。若某项来源不足，拆出待补任务。",
+    "files": [
+      "content/archives.json",
+      "public/works/X-019.png",
+      "public/works/X-020.svg"
+    ]
+  },
+  {
+    "id": "Q01",
+    "track": "维护",
+    "title": "让新增作品在构建前暴露缺图和错图问题",
+    "state": "todo",
+    "deps": [],
+    "action": "扩展现有检查，核对公开配图、原图尺寸、三档资源、画廊和可选过程稿。SVG 单独处理。",
+    "accept": "用临时样例证明缺图、编号错配和尺寸错误会报出具体档案，草稿不进入导航或画廊，第九幅作品可通过，原始数据无改动。",
+    "files": [
+      "scripts/check-content.mjs",
+      "scripts/gallery.mjs",
+      "scripts/prepare-works.py",
+      "src/works.ts"
+    ]
+  },
+  {
+    "id": "P04",
+    "track": "体验",
+    "title": "让高清图失败时有明确反馈",
+    "state": "todo",
+    "deps": ["P02"],
+    "action": "保留预览和原图入口，增加清晰图加载状态与手动重试。先检查手机窄屏布局，避免遮住画作。",
+    "accept": "模拟 503 后重试成功、离线、快速换档三种情况。无白框、无错图、无重复并发请求，键盘和触屏都能操作。",
+    "files": ["src/scene.ts", "src/main.ts", "scripts/gallery.mjs"]
+  },
+  {
+    "id": "C04",
+    "track": "内容",
+    "title": "补一组看画线索与替代文本",
+    "state": "todo",
+    "deps": [],
+    "action": "按 X-009 至 X-012、X-013 至 X-016 分两批，核对原图后补画面主体、构图或明暗的简短描述。源数据只维护一次，画廊和可读说明共用。",
+    "accept": "8 幅作品各有一句可核对的图像描述，逐幅检查图文对应。创作动机、工具和耗时只取作者提供的信息。",
+    "files": [
+      "content/archives.json",
+      "src/data.ts",
+      "scripts/gallery.mjs",
+      "src/main.ts"
+    ]
+  },
+  {
+    "id": "F01",
+    "track": "体验",
+    "title": "让档案之间可以直接跳转",
+    "state": "todo",
+    "deps": ["C02"],
+    "action": "先把 X-033 提到的 X-014、X-016 和 X-017 关联的开发笔记做成可点击的相关档案。使用稳定 ID，复用选档逻辑。",
+    "accept": "从收藏到作品、从项目到笔记均可返回原位置。无效 ID、自引用和草稿链接有校验；收藏、搜索和终端仍能正确定位。",
+    "files": [
+      "src/main.ts",
+      "src/data.ts",
+      "scripts/archive-content.mjs",
+      "content/archives.json"
+    ]
+  },
+  {
+    "id": "Q02",
+    "track": "维护",
+    "title": "把发布前检查合成一条本地命令",
+    "state": "todo",
+    "deps": ["Q01", "P01"],
+    "action": "复用内容、视口、循环阵列、装配、图片与构建检查。输出实际生成的画廊、JS、模型、离线清单大小和与基线的差异。",
+    "accept": "干净工作区可复现。失败返回非零退出码并标明失败项；脚本不会自行提交或部署。浏览器未安装时明确记录哪些项目未测。",
+    "files": [
+      "package.json",
+      "scripts/build-pwa.mjs",
+      "scripts/check-viewport.mjs"
+    ]
+  },
+  {
+    "id": "C05",
+    "track": "内容",
+    "title": "新增研究笔记《让八幅画先于三维模型出现》",
+    "state": "todo",
+    "deps": ["C01", "Q02"],
+    "action": "以 /gallery/ 为例，记录为什么用一份静态 HTML、预览与原图如何分工、图片增多后会遇到什么限制。优先核对 X-028 是否可用。",
+    "accept": "给出画廊实际字节数、请求数、禁用脚本的可读性和大图失败时的结果。与 X-026 的异步换图问题区分。",
+    "files": [
+      "scripts/gallery.mjs",
+      "scripts/prepare-works.py",
+      "dist/gallery/index.html"
+    ]
+  },
+  {
+    "id": "C06",
+    "track": "内容",
+    "title": "更新 X-004 近期状态",
+    "state": "blocked",
+    "deps": [],
+    "action": "列出本轮有公开证据的站点变化，再单独整理作者提供的学习、创作或项目近况。",
+    "accept": "不推测个人生活和感受。没有新事实就保持原文与日期；有更新时能从 now 命令和 TXT 读到同一版。",
+    "files": ["content/archives.json", "src/terminal.ts"],
+    "reason": "等作者提供新近况或明确指定可写入的站点进展。"
+  },
+  {
+    "id": "C07",
+    "track": "内容",
+    "title": "收录下一幅新作",
+    "state": "blocked",
+    "deps": [],
+    "action": "收到可公开的成稿、标题和说明后，核对下一编号，生成三档图片并检查展板、画廊、检索和下载。",
+    "accept": "原图未被覆盖，画廊可读，新作品可在第八张之后访问，旧收藏保持不变。",
+    "files": ["content/README.md", "src/works.ts", "scripts/prepare-works.py"],
+    "reason": "等作者提供可公开的新作品。"
+  },
+  {
+    "id": "C08",
+    "track": "内容",
+    "title": "扩充私人收藏",
+    "state": "blocked",
+    "deps": [],
+    "action": "收到作者指定的收藏条目和选择理由后，补一份带关联作品的短收藏。",
+    "accept": "作者给出的理由与客观描述分开。引用可公开的原始链接，不代写个人偏好。",
+    "files": ["content/archives.json"],
+    "reason": "等作者给出具体收藏项和一句选择理由。"
+  },
+  {
+    "id": "L01",
+    "track": "后置",
+    "title": "试装一幅画的草稿和线稿",
+    "state": "parked",
+    "deps": [],
+    "action": "恢复时先选一件作品，核对可公开图层、比例和层序，再扩到其他作品。",
+    "accept": "拆解、聚焦和重组能还原对应作品，原始工程文件不进入仓库。",
+    "files": ["src/works.ts", "src/scene.ts"],
+    "reason": "按作者要求后置，等明确恢复并提供素材。"
+  },
+  {
+    "id": "L02",
+    "track": "后置",
+    "title": "项目专属三维实物模型",
+    "state": "parked",
+    "deps": [],
+    "action": "恢复时先选一个授权模型，确定部件分组、大小预算及低配设备策略。",
+    "accept": "仅打开对应项目时请求额外资产，常规档案不增加下载。",
+    "files": ["src/scene.ts", "src/model-viewer.ts"],
+    "reason": "按作者要求后置，等明确恢复并提供项目素材。"
+  },
+  {
+    "id": "L03",
+    "track": "后置",
+    "title": "个人时间线",
+    "state": "parked",
+    "deps": [],
+    "action": "保留为未来选题。",
+    "accept": "重新提出需求后再定义范围。",
+    "files": [],
+    "reason": "作者暂不推进。"
+  }
+]
