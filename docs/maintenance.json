@@ -19,7 +19,8 @@
     "id": "C01",
     "track": "内容",
     "title": "校正已过期的站点介绍和研究笔记",
-    "state": "todo",
+    "state": "done",
+    "evidence": "2026-12-27 提前完成。content/archives.json 和 public/archives/ 仅更新 X-003、X-017、X-026，编号未变。src/main.ts 为 X-003 增加画廊入口，README.md、AGENTS.md、DESIGN.md 修正栏目与刻度说明。构建、20 项内容测试、视口、循环、档案与装配检查通过。Edge 桌面实测三份详情和 TXT 下载一致，X-011 仍链接到对应画作。桌面和手机从 X-003 均能进入 /gallery/ 并显示 8 张图。check:loading --pairs 1 四次冷热启动通过，离线查看器无新增模型请求。",
     "deps": [],
     "action": "核对 X-003 快捷入口、X-017 站点介绍与 X-026 图片加载笔记。保留一次旧图问题的复盘，补上现在的内嵌预览、后台换图和取消过期请求。同步核对 README 和旧版每列八份的维护说明。",
     "accept": "文案不再把等待大图、相邻预取当成现状。X-017 去掉占位句，X-003 能带人找到画廊。三份 TXT 与页面一致，已发布编号不变。",
@@ -28,6 +29,7 @@
       "src/scene.ts",
       "src/main.ts",
       "README.md",
+      "DESIGN.md",
       "AGENTS.md"
     ]
   },
