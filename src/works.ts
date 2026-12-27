@@ -28,7 +28,7 @@ const ARTWORK_PART_LABELS: ArtworkInfo["partLabels"] = {
 
 const projectLabels = {
   "optical-lenses": { label: "金属边框", en: "RAIL" },
-  "optical-core": { label: "项目图版", en: "PROJECT MAP" },
+  "optical-core": { label: "项目图版", en: "PROJECT ART" },
   substrate: { label: "技术索引", en: "TECH INDEX" },
 };
 
@@ -97,17 +97,17 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     partLabels: ARTWORK_PART_LABELS,
   },
   "X-017": {
-    src: "/works/X-017.svg",
+    src: "/works/X-017.png",
     title: "个人网站",
-    width: 1200,
-    height: 770,
+    width: 1536,
+    height: 1024,
     partLabels: projectLabels,
   },
   "X-020": {
-    src: "/works/X-020.svg",
+    src: "/works/X-020.png",
     title: "MathAnalysisAI.Server",
-    width: 1200,
-    height: 770,
+    width: 1536,
+    height: 1024,
     partLabels: projectLabels,
   },
   "X-018": {

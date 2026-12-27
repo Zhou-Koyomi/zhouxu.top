@@ -21,7 +21,7 @@ export function gallery() {
       : "";
     return `<details id="${r.id}">
       <summary>
-        ${image ? `<img alt="${escape(r.title)}" src="data:image/webp;base64,${image}" data-display="/works/display/${r.id}.webp">` : ""}
+        ${image ? `<img alt="${escape(r.imageAlt ?? r.title)}" src="data:image/webp;base64,${image}" data-display="/works/display/${r.id}.webp">` : ""}
         <span><small>${r.id}</small> ${escape(r.title)}</span>
       </summary>
       <section><small>${escape(r.en)} · ${escape(r.date)}</small>

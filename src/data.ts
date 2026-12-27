@@ -11,6 +11,7 @@ export interface ArchiveRecord {
   lead: string;
   clearance: string;
   abstract: string;
+  imageAlt?: string;
   findings: string[];
   source: string;
 }

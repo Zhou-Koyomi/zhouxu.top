@@ -40,6 +40,13 @@ test("all published downloads match the shared content, including the UTF-8 BOM"
 
 const invalidCases = [
   [
+    "blank image description",
+    (c) => {
+      c.records[8].imageAlt = "  ";
+    },
+    /imageAlt/,
+  ],
+  [
     "missing title",
     (c) => {
       delete c.records[0].title;

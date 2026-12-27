@@ -49,6 +49,8 @@ export function validateContent(content) {
     for (const key of requiredFields) {
       if (!isText(record[key])) errors.push(`${label}.${key}：必须是非空文本`);
     }
+    if (record.imageAlt !== undefined && !isText(record.imageAlt))
+      errors.push(label + ".imageAlt：须为非空文本");
     if (record.draft !== undefined && typeof record.draft !== "boolean")
       errors.push(label + ".draft：须为布尔值");
     const expectedId = `X-${String(index + 1).padStart(3, "0")}`;
@@ -97,5 +99,6 @@ export async function loadContent() {
 }
 
 export function archiveText(r) {
-  return `\uFEFFZHOUXU.TOP · PERSONAL ARCHIVE\nFILE ${r.id} / ${r.title}\n${r.en}\n\n分区：${r.department}\n更新状态：${r.date}\n档案作者：${r.lead}\n访问范围：${r.clearance}\n\n${r.abstract}\n\n详细内容\n${r.findings.map((f, i) => `${i + 1}. ${f}`).join("\n")}\n\n联系我：zhouxu_2007@163.com\n`;
+  const image = r.imageAlt ? `\n\n图像描述\n${r.imageAlt}` : "";
+  return `\uFEFFZHOUXU.TOP · PERSONAL ARCHIVE\nFILE ${r.id} / ${r.title}\n${r.en}\n\n分区：${r.department}\n更新状态：${r.date}\n档案作者：${r.lead}\n访问范围：${r.clearance}\n\n${r.abstract}${image}\n\n详细内容\n${r.findings.map((f, i) => `${i + 1}. ${f}`).join("\n")}\n\n联系我：zhouxu_2007@163.com\n`;
 }

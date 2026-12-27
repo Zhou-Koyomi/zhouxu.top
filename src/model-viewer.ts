@@ -323,8 +323,12 @@ export class ModelViewer {
     provider: () => Promise<ModelSource>,
     reduced: boolean,
     partLabels?: Partial<Record<string, { label: string; en: string }>>,
+    imageAlt?: string,
   ) {
     if (this.isOpen) return;
+    const canvas = this.renderer.domElement;
+    if (imageAlt) canvas.setAttribute("aria-description", imageAlt);
+    else canvas.removeAttribute("aria-description");
     this.isOpen = true;
     this.closing = false;
     this.reduced = reduced;

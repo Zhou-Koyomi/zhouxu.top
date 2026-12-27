@@ -731,6 +731,9 @@ function renderDetail() {
   tabTransition.cancel();
   const r = records[selected];
   const art = ARTWORKS[r.id];
+  const viewerButton = $(".viewer-open");
+  if (r.imageAlt) viewerButton.setAttribute("aria-description", r.imageAlt);
+  else viewerButton.removeAttribute("aria-description");
   const artExt = art ? art.src.slice(art.src.lastIndexOf(".")) : "";
   $("#object-id").textContent = "NO." + String(selected + 1).padStart(3, "0");
   $("#detail-content").innerHTML = `
@@ -1108,6 +1111,7 @@ document.addEventListener("click", (e) => {
         : () => activeScene.createAssemblyModel(),
       !motionActive("viewerNavigation"),
       viewerLabels(records[selected].id),
+      records[selected].imageAlt,
     );
     audio.play("page-open");
   }
