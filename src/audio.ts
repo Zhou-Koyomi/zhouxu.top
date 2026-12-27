@@ -323,6 +323,7 @@ export class TerminalAudio {
   private loading?: Promise<void>;
   private fetching?: Promise<ArrayBuffer[]>;
   private musicData?: ArrayBuffer[];
+  private musicRetryAt = 0;
   private tracks: AudioBufferSourceNode[] = [];
   private voices: ReturnType<typeof synthesizeSound>[] = [];
   private lastSound = new Map<Sound, number>();
@@ -350,7 +351,12 @@ export class TerminalAudio {
     document.addEventListener("visibilitychange", this.visibility);
     window.addEventListener("pagehide", this.hide);
     window.addEventListener("pageshow", this.visibility);
+    window.addEventListener("online", this.online);
   }
+  private online = () => {
+    this.musicRetryAt = 0;
+    if (this.unlocked && !this.entryPending) void this.activate();
+  };
   private gesture = () => {
     if (this.entryPending) return;
     this.unlocked = true;
@@ -394,7 +400,15 @@ export class TerminalAudio {
         data.push(await response.arrayBuffer());
       }
       return data;
-    })().then(data => this.musicData = data).finally(() => { this.fetching = undefined; });
+    })().then(data => {
+      this.musicRetryAt = 0;
+      return this.musicData = data;
+    }).catch(error => {
+      // A failed low-priority download must not restart on every archive keypress.
+      // Allow retry after a short cooldown, or immediately when connectivity returns.
+      this.musicRetryAt = performance.now() + 10000;
+      throw error;
+    }).finally(() => { this.fetching = undefined; });
     return this.fetching;
   }
   restartBoot() {
@@ -487,7 +501,7 @@ export class TerminalAudio {
       if (id !== this.requestId || this.disposed || document.hidden) return;
       if (c.state !== "running") return;
       if (id !== this.requestId || document.hidden || this.disposed) return;
-      if (this.prefs.music) {
+      if (this.prefs.music && (this.musicData || this.fetching || performance.now() >= this.musicRetryAt)) {
         await this.loadMusic(c);
         if (id === this.requestId) this.startMusic();
       }
@@ -677,6 +691,7 @@ export class TerminalAudio {
     document.removeEventListener("visibilitychange", this.visibility);
     window.removeEventListener("pagehide", this.hide);
     window.removeEventListener("pageshow", this.visibility);
+    window.removeEventListener("online", this.online);
     void this.context?.close();
   }
 }
