@@ -167,9 +167,9 @@ export function viewerLabels(id: string) {
   const labels = ARTWORKS[id]?.partLabels;
   if (!labels) return;
   const { sketch, ink, sketchLabel } = processSheets(id);
-  return {
-    ...labels,
-    ...(sketch && { substrate: { label: sketchLabel, en: sketchLabel === "排线稿" ? "SHADING" : "SKETCH" } }),
-    ...(ink && { "optical-lenses": { label: "线稿", en: "LINE ART" } }),
-  };
+  if (!sketch && !ink) return labels;
+  const substrate = ink
+    ? { label: sketch ? "创作过程" : "线稿", en: sketch ? "PROCESS" : "LINE ART" }
+    : { label: sketchLabel, en: sketchLabel === "排线稿" ? "SHADING" : "SKETCH" };
+  return { ...labels, substrate };
 }

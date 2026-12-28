@@ -743,14 +743,16 @@ export class ArchiveScene {
     const extraTextures: THREE.Texture[] = [];
     let disposed = false;
     const sheetUpdates: ((spread: number) => void)[] = [];
-    const attachSheet = (source: THREE.Texture | string, part: string, z: number) => {
+    // Keep all process sheets behind the finished print. The front layer
+    // belongs to the frame, even when the only process sheet is line art.
+    const attachSheet = (source: THREE.Texture | string, z: number) => {
       const sheet = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({ toneMapped:false, side:THREE.DoubleSide }),
       );
       sheet.visible = false;
       sheet.position.set(board.center.x, board.center.y, z);
-      sheet.userData.assemblyPart = part;
+      sheet.userData.assemblyPart = "substrate";
       model.add(sheet);
       meshes.push(sheet);
       const mount = (texture: THREE.Texture) => {
@@ -786,8 +788,14 @@ export class ArchiveScene {
       return sheet;
     };
     const { sketch, ink, sketchLabel } = processSheets(recordId);
-    const draft = sketch && attachSheet(sketch, "substrate", 0.157);
-    const line = ink && attachSheet(ink, "optical-lenses", 0.161);
+    const draft = sketch && attachSheet(sketch, 0.157);
+    const line = ink && attachSheet(ink, 0.157);
+    if (draft && line) {
+      // Split the two stages halfway between the moving backing and print.
+      sheetUpdates.push(spread => {
+        line.position.z = 0.157 + 0.475 * spread;
+      });
+    }
     const sheet = line || draft;
     const front = board.print.material[4];
     const finished = front.map;
@@ -815,7 +823,7 @@ export class ArchiveScene {
         ctx.font = "bold 52px monospace";
         ctx.fillText("0"+(i+1)+"   "+text,52,232+i*140,920);
       });
-      attachSheet(new THREE.CanvasTexture(canvas),"substrate",0.1563);
+      attachSheet(new THREE.CanvasTexture(canvas), 0.1563);
       for(const rail of board.meshes.slice(2)){
         const metal = rail.material as THREE.MeshPhysicalMaterial;
         metal.color.setHex(0x779999);
