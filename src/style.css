@@ -2116,6 +2116,17 @@ button {
   background: #c9c8b6;
   color: #20221c;
 }
+.model-viewer:not([data-focus]) .viewer-compare,
+.model-viewer[data-focus] .viewer-actions:not(.viewer-compare),
+.model-viewer[data-focus] .viewer-state {
+  display: none;
+}
+.model-viewer[data-focus] .viewer-footer {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+.viewer-compare button {
+  padding-block: 12px;
+}
 .viewer-reset {
   width: 400px;
   text-align: right;

@@ -43,6 +43,7 @@ type ModelSource = {
     print?: THREE.Mesh;
     printWidth: number;
     printHeight: number;
+    process?: { label: string; readonly ready: boolean; show(active: boolean): void };
   };
 };
 const easeInOutCubic = (t: number) =>
@@ -106,6 +107,7 @@ export class ModelViewer {
   isOpen = false;
   // —— 画框展板聚焦（仅作品档案，且仅拆解态可用）——
   private board: ModelSource["board"] = undefined;
+  private readonly processButton: HTMLButtonElement;
   private boardHome = new Map<
     THREE.Mesh,
     { pos: THREE.Vector3; scale: THREE.Vector3 }
@@ -161,10 +163,12 @@ export class ModelViewer {
       <footer class="viewer-footer">
         <div class="viewer-help"><span>拖动旋转</span><span>↑ ↓ ← → 平移</span><span>滚轮缩放</span></div>
         <div class="viewer-actions"><button data-viewer="explode" aria-pressed="false"><span>＋</span> 拆解档案</button><button data-viewer="assemble" aria-pressed="true"><span>−</span> 一键重组</button></div>
+        <div class="viewer-actions viewer-compare"><button data-viewer="process" hidden></button><button data-viewer="unfocus">返回拆解</button></div>
         <button class="viewer-reset" data-viewer="reset">复位视角 <span>↗</span></button>
       </footer>
       <div class="viewer-state" aria-live="polite">已组装</div>`;
     parent.appendChild(this.root);
+    this.processButton = this.root.querySelector('[data-viewer="process"]')!;
     this.disposeDeviceListener = onInputDevice(() => this.updateHelp());
     this.canvasHost = this.root.querySelector(".viewer-canvas")!;
     this.renderer = new THREE.WebGLRenderer({
@@ -218,6 +222,14 @@ export class ModelViewer {
       if (action === "close") this.close();
       if (action === "retry") void this.load();
       if (this.loading || !this.source) return;
+      if (action === "unfocus") this.exitFocus();
+      if (action === "process" && this.board?.process?.ready && this.focusPivot) {
+        const active = this.processButton.getAttribute("aria-pressed") !== "true";
+        this.board.process.show(active);
+        this.processButton.setAttribute("aria-pressed", String(active));
+        this.processButton.textContent = active ? "查看成稿" : "查看" + this.board.process.label;
+        this.onSound("tick");
+      }
       if (action === "clear" || action === "frosted") {
         this.setSurface(action === "clear");
         this.onSound("tick");
@@ -238,12 +250,15 @@ export class ModelViewer {
     this.root.addEventListener("keydown", (event) => this.keydown(event));
     // 画框展板悬停/点击/聚焦拖拽（仅作品档案的 source 带 board 时生效）。
     const canvas = this.renderer.domElement;
-    canvas.addEventListener("pointermove", (event) => {
+    const locatePointer = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       this.pointerNdc.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         -((event.clientY - rect.top) / rect.height) * 2 + 1,
       );
+    };
+    canvas.addEventListener("pointermove", (event) => {
+      locatePointer(event);
       this.pointerInside = true;
       if (!this.focusDrag) return;
       const now = performance.now();
@@ -276,7 +291,12 @@ export class ModelViewer {
           event.clientX - this.downAt.x,
           event.clientY - this.downAt.y,
         );
-        if (moved < 6 && this.boardHover) this.enterFocus();
+        // A touch tap may have no preceding pointermove or hover frame.
+        if (moved < 6 && this.board?.print && this.targetSpread === 1) {
+          locatePointer(event);
+          this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+          if (this.raycaster.intersectObject(this.board.print, false).length) this.enterFocus();
+        }
       }
       this.downAt = null;
     });
@@ -654,6 +674,9 @@ export class ModelViewer {
     // 仅拆解态可聚焦：装配态的悬停/点击不触发聚焦。
     if (this.targetSpread !== 1 || this.spread.value < 0.99) return;
     this.focusPhase = "enter";
+    this.root.dataset.focus = "true";
+    this.processButton.hidden = true;
+    this.processButton.setAttribute("aria-pressed", "false");
     this.focusT = 0;
     this.savedView.pos.copy(this.controlCamera.position);
     this.savedView.target.copy(this.controls.target);
@@ -714,6 +737,9 @@ export class ModelViewer {
   private exitFocus() {
     if (this.focusPhase !== "enter" && this.focusPhase !== "focused") return;
     this.focusPhase = "exit";
+    this.board?.process?.show(false);
+    delete this.root.dataset.focus;
+    this.renderer.domElement.focus({ preventScroll: true });
     this.focusT = 0;
     this.focusDrag = false;
     this.spinVel.x = this.spinVel.y = 0;
@@ -805,7 +831,7 @@ export class ModelViewer {
         ...this.root.querySelectorAll<HTMLElement>(
           'button:not([disabled]):not([hidden]),canvas[tabindex="0"]',
         ),
-      ];
+      ].filter(element => element.getClientRects().length);
       const first = elements[0],
         last = elements.at(-1);
       if (event.shiftKey && document.activeElement === first) {
@@ -821,6 +847,7 @@ export class ModelViewer {
     if (!this.source || this.loading) return;
     // 聚焦态屏蔽视角复位/缩放/平移键（Tab 焦点循环仍可用）。
     if (this.focusPhase !== "none") {
+      if (event.target instanceof HTMLButtonElement && (event.key === "Enter" || event.key === " ")) return;
       event.preventDefault();
       return;
     }
@@ -943,6 +970,10 @@ export class ModelViewer {
         this.setStatus(this.targetSpread ? "已拆解" : "已组装");
       }
       this.source.setClarity?.(this.clarity.value, this.spread.value);
+      if (this.focusPivot && this.processButton.hidden && this.board?.process?.ready) {
+        this.processButton.textContent = "查看" + this.board.process.label;
+        this.processButton.hidden = false;
+      }
       for (const part of PARTS) {
         this.groups.get(part.id)!.position.z = part.depth * this.spread.value;
       }

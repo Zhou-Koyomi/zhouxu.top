@@ -762,8 +762,8 @@ function renderDetail() {
 }
 function overview() {
   const r = records[selected];
-  const {sketch, ink} = processSheets(r.id);
-  const layers = [sketch && "草稿", ink && "线稿", "成稿"].filter(Boolean).join(" / ");
+  const {sketch, ink, sketchLabel} = processSheets(r.id);
+  const layers = [sketch && sketchLabel, ink && "线稿", "成稿"].filter(Boolean).join(" / ");
   const guide = r.category === "视觉作品" && ARTWORKS[r.id] ?
     `<p>创作过程 · ${layers}${sketch || ink ? " · 在 360° 查看器中拆解画框" : "已收录"}</p>` :
     r.category === "工程项目" && ARTWORKS[r.id] ? "<p>360° 项目示意 · 拆解查看技术索引</p>" : "";

@@ -8,8 +8,11 @@ for folder, size, quality in [("preview", 224, 68), ("thumb", 360, 82), ("displa
     target.mkdir(exist_ok=True)
     for path in sorted(root.glob("X-*.*")):
         if path.suffix.lower() not in (".png", ".jpg", ".webp", ".jpeg"): continue
-        with Image.open(path) as original:
+        # Optional print master outside public/ keeps the original download intact.
+        master = root.parents[1] / "art" / "works" / (path.stem + ".png")
+        with Image.open(master if master.is_file() else path) as original:
             image = ImageOps.exif_transpose(original)
             image.thumbnail((size, size), Image.Resampling.LANCZOS)
-            image.save(target / (path.stem + ".webp"), quality=quality, method=5,
+            q = 79 if folder == "display" and path.stem == "X-009" else quality
+            image.save(target / (path.stem + ".webp"), quality=q, method=5,
                        icc_profile=original.info.get("icc_profile", b"") if folder != "preview" else b"")

@@ -7,6 +7,7 @@ import {
   archiveText,
 } from "./archive-content.mjs";
 import { escapeHtml } from "../src/html.ts";
+import { gallery } from "./gallery.mjs";
 
 const content = await loadContent();
 test("all published downloads match the shared content, including the UTF-8 BOM", async () => {
@@ -177,7 +178,18 @@ test("plain-text punctuation stays literal in HTML and downloadable text", () =>
   assert.ok(archiveText(edited.records[0]).includes(title));
 });
 
-test("a ninth work keeps its ID and may extend a column", () => {
+test("published works and process sheets are available in the lightweight gallery", () => {
+  const html = gallery();
+  for (const record of content.records) {
+    if (record.draft || record.category !== "视觉作品") continue;
+    assert.ok(html.includes(`<details id="${record.id}">`), record.id);
+    if (record.processStage) {
+      assert.ok(html.includes(`href="/works/process/${record.id}-${record.processStage}.webp"`), record.id);
+    }
+  }
+});
+
+test("an additional work keeps its ID and may extend a column", () => {
   const edited = structuredClone(content);
   edited.records.push({
     ...edited.records[8],

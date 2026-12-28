@@ -741,28 +741,56 @@ export class ArchiveScene {
     const board = await this.buildArtworkBoard(recordId, false);
     model.add(...board.meshes);
     const extraTextures: THREE.Texture[] = [];
-    const attachSheet = (texture: THREE.Texture, part: string, z: number) => {
-      extraTextures.push(texture);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const image = texture.image as {width:number;height:number};
-      const ratio = image.width / image.height;
-      const width = Math.min(board.printWidth, board.printHeight * ratio);
+    let disposed = false;
+    const sheetUpdates: ((spread: number) => void)[] = [];
+    const attachSheet = (source: THREE.Texture | string, part: string, z: number) => {
       const sheet = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, width / ratio),
-        new THREE.MeshBasicMaterial({ map:texture, toneMapped:false, side:THREE.DoubleSide, transparent:true }),
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ toneMapped:false, side:THREE.DoubleSide }),
       );
+      sheet.visible = false;
       sheet.position.set(board.center.x, board.center.y, z);
       sheet.userData.assemblyPart = part;
       model.add(sheet);
       meshes.push(sheet);
+      const mount = (texture: THREE.Texture) => {
+        if (disposed) { texture.dispose(); return; }
+        extraTextures.push(texture);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        const image = texture.image as {width:number;height:number};
+        const ratio = image.width / image.height;
+        const width = Math.min(board.printWidth, board.printHeight * ratio);
+        sheet.scale.set(width, width / ratio, 1);
+        sheet.material.map = texture;
+        sheet.material.needsUpdate = true;
+      };
+      if (typeof source !== "string") {
+        mount(source);
+        sheet.visible = true;
+        return sheet;
+      }
+      // Register the plane before the viewer groups its parts. Only download
+      // the process image on disassembly, never on the critical opening path.
+      let pending = false, attempted = false;
+      sheetUpdates.push(spread => {
+        if (spread < 0.02) attempted = false;
+        if (spread > 0.08 && !sheet.material.map && !pending && !attempted) {
+          pending = attempted = true;
+          void new THREE.TextureLoader().loadAsync(source)
+            .then(mount, () => undefined)
+            .finally(() => { pending = false; });
+        }
+        sheet.visible = spread > 0.02 && !!sheet.material.map;
+      });
+      return sheet;
     };
-    const { sketch, ink } = processSheets(recordId);
-    const loadSheet = async (url:string | undefined, part:string, z:number) => {
-      if (!url) return;
-      const texture = await new THREE.TextureLoader().loadAsync(url).catch(() => null);
-      if (texture) attachSheet(texture, part, z);
-    };
-    await Promise.all([loadSheet(sketch,"substrate",0.1562),loadSheet(ink,"optical-lenses",0.1564)]);
+    const { sketch, ink, sketchLabel } = processSheets(recordId);
+    const draft = sketch && attachSheet(sketch, "substrate", 0.157);
+    const line = ink && attachSheet(ink, "optical-lenses", 0.161);
+    const sheet = line || draft;
+    const front = board.print.material[4];
+    const finished = front.map;
     const stack: Record<string,string[]> = {
       "X-017":["TypeScript","Three.js / WebGL","Cloudflare Pages"],
       "X-018":["Zhou-Koyomi","GitHub","Public repositories"],
@@ -804,9 +832,23 @@ export class ArchiveScene {
         print: board.print,
         printWidth: board.printWidth,
         printHeight: board.printHeight,
+        process: sheet ? {
+          label: line ? "线稿" : sketchLabel,
+          get ready() { return !!sheet.material.map; },
+          show(active: boolean) {
+            front.map = active ? sheet.material.map : finished;
+            // Preserve the photographed page's aspect ratio on the same print.
+            board.print.scale.x = active ? sheet.scale.x : board.printWidth;
+            board.print.scale.y = active ? sheet.scale.y : board.printHeight;
+          },
+        } : undefined,
       },
-      setClarity: (value: number) => this.appearance.setClarity(model, value),
+      setClarity: (value: number, spread = 0) => {
+        this.appearance.setClarity(model, value);
+        for (const update of sheetUpdates) update(spread);
+      },
       dispose: () => {
+        disposed = true;
         for (const mesh of meshes) {
           mesh.geometry.dispose();
           (mesh.material as THREE.Material).dispose();
@@ -856,9 +898,13 @@ export class ArchiveScene {
         image.src = url;
         await image.decode();
         if (request.signal.aborted) return;
-        texture.image = image;
+        // The preview may already have immutable WebGL storage in either
+        // renderer. Reallocate for the full image while retaining material refs.
+        texture.dispose();
+        texture.source = new THREE.Source(image);
         texture.needsUpdate = true;
         texture.userData.sharp = true;
+        this.renderState.invalidate();
       } finally {
         URL.revokeObjectURL(url);
       }

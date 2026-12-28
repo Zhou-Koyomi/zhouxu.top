@@ -171,6 +171,29 @@ with ThreadingHTTPServer(
         H.seen.clear()
         c = b.new_context(service_workers="block")
         p = c.new_page()
+        # A decoded image can be marked sharp even if WebGL rejects its upload
+        # into the immutable, preview-sized texture. Check the allocation too.
+        p.add_init_script("""(() => {
+          const proto = WebGL2RenderingContext.prototype;
+          const storage = proto.texStorage2D, upload = proto.texSubImage2D;
+          const sizes = new WeakMap();
+          proto.texStorage2D = function(...args) {
+            if (args[0] === this.TEXTURE_2D)
+              sizes.set(this.getParameter(this.TEXTURE_BINDING_2D), args.slice(3, 5));
+            return storage.apply(this, args);
+          };
+          proto.texSubImage2D = function(...args) {
+            const img = args.at(-1);
+            if (img instanceof HTMLImageElement && img.src.startsWith('blob:') &&
+                img.naturalHeight > 224 && img.naturalWidth < img.naturalHeight) {
+              window.printUpload = {
+                allocated: sizes.get(this.getParameter(this.TEXTURE_BINDING_2D)),
+                image: [img.naturalWidth, img.naturalHeight]
+              };
+            }
+            return upload.apply(this, args);
+          };
+        })()""")
         p.goto(base, wait_until="domcontentloaded")
         p.click(".entry-quick", timeout=55000)
         p.wait_for_function("rhine.stats().mode==='archive' && !document.querySelector('#loading')")
@@ -186,6 +209,9 @@ with ThreadingHTTPServer(
           && s.decryption.clarity===1}""", timeout=18000)
         check(p.locator(".download-button").is_visible(), "Missing original link")
         p.wait_for_function("rhine.stats().artwork?.sharp", timeout=26000)
+        p.wait_for_function("!!window.printUpload", timeout=5000)
+        upload = p.evaluate("window.printUpload")
+        check(upload.get("allocated") == upload["image"], f"Wrong texture size: {upload}")
         check(H.seen[ART_FILE] == 1, "Expected a single detail image request")
         print("detail: preview and original link, then sharp after 20s, requests: 1", flush=True)
         c.close()

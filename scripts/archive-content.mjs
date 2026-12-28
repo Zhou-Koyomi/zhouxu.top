@@ -51,6 +51,8 @@ export function validateContent(content) {
     }
     if (record.imageAlt !== undefined && !isText(record.imageAlt))
       errors.push(label + ".imageAlt：须为非空文本");
+    if (record.processStage !== undefined && !["shading", "ink"].includes(record.processStage))
+      errors.push(label + ".processStage：仅支持 shading 或 ink");
     if (record.draft !== undefined && typeof record.draft !== "boolean")
       errors.push(label + ".draft：须为布尔值");
     const expectedId = `X-${String(index + 1).padStart(3, "0")}`;

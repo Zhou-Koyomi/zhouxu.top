@@ -33,13 +33,13 @@
 
 ## 发布和保留编号
 
-新增档案可填写一条从未发布的预留记录并去掉 `draft: true`，或在末尾顺序追加 X-041 等新编号。保持 X-001 为默认首页、X-004 为近况、X-025 为邮箱。已发布的条目不要重排或复用编号，收藏按 ID 定位。草稿不参与浏览、搜索、收藏、下载，导出会清理对应 TXT。仓库和打包数据公开，勿写入私密信息。
+新增档案可填写一条从未发布的预留记录并去掉 `draft: true`，或在末尾按顺序追加下一个新编号。保持 X-001 为默认首页、X-004 为近况、X-025 为邮箱。已发布的条目不要重排或复用编号，收藏按 ID 定位。草稿不参与浏览、搜索、收藏、下载，导出会清理对应 TXT。仓库和打包数据公开，勿写入私密信息。
 
 ## 配图与创作过程
 
-1. 原图放入 public/works，例如 X-041.jpg。在 src/works.ts 的 ARTWORKS 按既有条目登记尺寸、标题和原图地址。
+1. 下载原图放入 public/works，例如 X-041.jpg。需要单独的展示底图时，将可公开的 PNG 放入 art/works，例如 X-009.png。脚本会优先用它生成三级 WebP，PNG 不进入网站构建产物。在 src/works.ts 的 ARTWORKS 登记展示底图尺寸、标题和下载原图地址。
 2. 使用装有 Pillow 的 Python 执行 `python scripts/prepare-works.py`。一并提交 preview 下的 224px 内嵌预览、thumb 下的 360px 画廊缩略图和 display 下的 1440px 展示图。构建自动生成 /gallery/ 轻量画廊，打开作品后才加载展示图。增删预览图后请重启开发服务。矢量图复用原文件。替换图片时同样重新生成。
-3. 过程稿可选。在 src/process 下放入 X-016-sketch.png 和 X-016-ink.png 等网页副本（也支持 jpg、webp），每阶段选择一个扩展名。建议长边不超过 2048px。构建时自动识别，在 360° 拆解中查看。请保留原始分层工程文件在本地。
+3. 过程稿可选。在档案配置 `"processStage": "shading"`（排线稿）或 `"processStage": "ink"`（线稿），将对应的 WebP 放入 public/works/process，例如 X-009-shading.webp 或 X-016-ink.webp。轻量画廊提供直达链接，360° 拆解时才加载过程稿，点击画芯可切换成稿和过程稿。旧的 src/process 下的 sketch 和 ink 文件仍可用于三维拆解。请保留原始分层工程文件在本地。
 4. 执行 `npm run build`、`npm run check:content`、`node --experimental-strip-types scripts/check-loop.mjs` 和 `node --experimental-strip-types scripts/check-archive.mjs`。
 
 ## 快捷访问

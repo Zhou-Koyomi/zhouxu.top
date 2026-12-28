@@ -1,5 +1,6 @@
 // 带配图的档案（视觉作品与工程项目）的 360° 预览配置。命中的档案在模型
 // 查看器中以画框展板替代光学环组/光学核心；其余档案保持装配模型原行为。
+import { records } from "./data";
 export interface ArtworkPartLabel {
   label: string;
   en: string;
@@ -43,8 +44,8 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
   "X-009": {
     src: "/works/X-009.jpg",
     title: "覆布雕像",
-    width: 1280,
-    height: 1748,
+    width: 1015,
+    height: 1395,
     partLabels: ARTWORK_PART_LABELS,
   },
   "X-010": {
@@ -94,6 +95,13 @@ export const ARTWORKS: Record<string, ArtworkInfo> = {
     title: "电子初音",
     width: 1280,
     height: 1890,
+    partLabels: ARTWORK_PART_LABELS,
+  },
+  "X-041": {
+    src: "/works/X-041.jpg",
+    title: "有我呢",
+    width: 1080,
+    height: 1794,
     partLabels: ARTWORK_PART_LABELS,
   },
   "X-017": {
@@ -146,16 +154,22 @@ export function processSheets(id: string) {
     Object.entries(sheets).find(([path]) =>
       path.startsWith("./process/" + id + "-" + name + "."),
     )?.[1];
-  return { sketch: find("sketch"), ink: find("ink") };
+  const stage = records.find(r => r.id === id)?.processStage;
+  const sheet = stage ? `/works/process/${id}-${stage}.webp` : undefined;
+  return {
+    sketch: stage === "shading" ? sheet : find("sketch"),
+    sketchLabel: stage === "shading" ? "排线稿" : "草稿",
+    ink: stage === "ink" ? sheet : find("ink"),
+  };
 }
 
 export function viewerLabels(id: string) {
   const labels = ARTWORKS[id]?.partLabels;
   if (!labels) return;
-  const { sketch, ink } = processSheets(id);
+  const { sketch, ink, sketchLabel } = processSheets(id);
   return {
     ...labels,
-    ...(sketch && { substrate: { label: "草稿", en: "SKETCH" } }),
+    ...(sketch && { substrate: { label: sketchLabel, en: sketchLabel === "排线稿" ? "SHADING" : "SKETCH" } }),
     ...(ink && { "optical-lenses": { label: "线稿", en: "LINE ART" } }),
   };
 }
