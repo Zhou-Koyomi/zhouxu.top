@@ -15,12 +15,15 @@ records = json.loads((ROOT / "content/archives.json").read_text("utf-8"))["recor
 EXPECTED_WORKS = sum(
     not r.get("draft") and r["category"] == "\u89c6\u89c9\u4f5c\u54c1" for r in records
 )
+INSTALL_FILE = "/archives/ZHOUXU-X-003.txt"
+ART_FILE = "/works/display/X-009.webp"
 
 
 class H(SimpleHTTPRequestHandler):
     fail_audio = True
-    hold_model = False
+    hold_model = 0
     hold_art = False
+    fail_install = False
     seen = collections.Counter()
 
     def log_message(self, *a):
@@ -29,19 +32,22 @@ class H(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header(
             "Cache-Control",
-            "no-store" if self.path.startswith("/audio/") else "public,max-age=3600",
+            "no-store" if self.path.startswith("/audio/") or self.path == INSTALL_FILE
+            else "public,max-age=3600",
         )
         super().end_headers()
 
     def do_GET(self):
         H.seen[self.path] += 1
-        if self.path.startswith("/audio/") and H.fail_audio:
+        if (self.path.startswith("/audio/") and H.fail_audio) or (
+            self.path == INSTALL_FILE and H.fail_install
+        ):
             self.send_response(503)
             self.end_headers()
             return
-        if (H.hold_model and ".glb.gz" in self.path) or (
-            H.hold_art and "/works/display/X-009.webp" in self.path
-        ):
+        if H.hold_model and ".glb.gz" in self.path:
+            time.sleep(H.hold_model)
+        if H.hold_art and self.path == ART_FILE:
             time.sleep(20)
         try:
             super().do_GET()
@@ -113,7 +119,9 @@ with ThreadingHTTPServer(
             flush=True,
         )
         c.close()
-        H.hold_model = True
+        # Arrow keys in the previous context may have selected X-009.
+        H.seen.clear()
+        H.hold_model = 20
         H.hold_art = True
         c = b.new_context(
             viewport={"width": 1280, "height": 720}, service_workers="block"
@@ -140,6 +148,7 @@ with ThreadingHTTPServer(
             flush=True,
         )
         check(p.locator("details").count() == EXPECTED_WORKS, "Gallery unavailable")
+        check(H.seen[ART_FILE] == 0, "Gallery prefetched the display image")
         p.locator("#X-009 summary").click()
         p.wait_for_selector('#X-009 a[href="/works/X-009.jpg"]', state="visible")
         check(
@@ -152,7 +161,61 @@ with ThreadingHTTPServer(
         p.wait_for_function(
             '!document.querySelector("#X-009 img").dataset.display', timeout=25000
         )
-        print("display image replaced thumbnail after delay", flush=True)
+        check(H.seen[ART_FILE] == 1, "Duplicate gallery image request")
+        print("gallery display image replaced thumbnail after 20s, requests: 1", flush=True)
+        c.close()
+
+        # Keep the compressed transfer pending past the 30 s timeout. Only one
+        # fallback GLB should be needed, even when the display image is slow.
+        H.hold_model = 36
+        H.seen.clear()
+        c = b.new_context(service_workers="block")
+        p = c.new_page()
+        p.goto(base, wait_until="domcontentloaded")
+        p.click(".entry-quick", timeout=55000)
+        p.wait_for_function("rhine.stats().mode==='archive' && !document.querySelector('#loading')")
+        for suffix in (".glb.gz", ".glb"):
+            total = sum(n for path,n in H.seen.items() if path.endswith(suffix))
+            check(total == 1, f"Expected one {suffix} request, got {total}")
+        print("model timeout: 1 compressed request, 1 fallback", flush=True)
+        p.evaluate("i=>{rhine.select(i);rhine.detail()}", next(
+            i for i,r in enumerate(records) if r["id"] == "X-009"
+        ))
+        p.wait_for_function("""()=>{const s=rhine.stats(); return s.mode==='detail'
+          && s.artwork?.recordId==='X-009' && !s.artwork.sharp
+          && s.decryption.clarity===1}""", timeout=18000)
+        check(p.locator(".download-button").is_visible(), "Missing original link")
+        p.wait_for_function("rhine.stats().artwork?.sharp", timeout=26000)
+        check(H.seen[ART_FILE] == 1, "Expected a single detail image request")
+        print("detail: preview and original link, then sharp after 20s, requests: 1", flush=True)
+        c.close()
+
+        # Real service worker, empty profile. A failed install must discard the
+        # partial cache and a manual retry must work on the same page.
+        H.hold_model = 0
+        H.hold_art = False
+        H.fail_install = True
+        H.seen.clear()
+        c = b.new_context(service_workers="allow")
+        p = c.new_page()
+        p.goto(base, wait_until="domcontentloaded")
+        p.click(".entry-quick")
+        p.click('[data-action="settings"]')
+        retry = p.locator('[data-pwa-action="retry"]')
+        retry.wait_for(timeout=45000)
+        check(H.seen[INSTALL_FILE] == 1, "Missing initial failed download")
+        check(not p.evaluate("caches.keys()"), "Partial offline copy leaked")
+        H.fail_install = False
+        retry.click()
+        p.wait_for_function("""document.documentElement.dataset.offlineReady==='true'
+          && !!navigator.serviceWorker.controller""", timeout=35000)
+        check(H.seen[INSTALL_FILE] == 2, "Retry should fetch the failed file once")
+        check(len(p.evaluate("caches.keys()")) == 1, "Expected one complete cache")
+        c.set_offline(True)
+        p.reload(wait_until="domcontentloaded")
+        p.wait_for_selector(".entry-quick:enabled", timeout=30000)
+        check(p.evaluate("async path=>(await fetch(path)).ok", INSTALL_FILE), "Offline TXT missing")
+        print("PWA: 503, no partial cache, 1 retry, offline reload and TXT OK", flush=True)
         c.close()
         b.close()
     s.shutdown()

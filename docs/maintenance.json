@@ -37,7 +37,8 @@
     "id": "P02",
     "track": "性能",
     "title": "检查弱网时的重复下载和重试",
-    "state": "todo",
+    "state": "done",
+    "evidence": "2026-12-28 复查 6a10262 的音频冷却，修复 src/pwa.ts 首次离线安装失败后重试无效的问题。scripts/check-weak-loading.py 覆盖音频 503、30 秒断网、20 秒延迟图、模型超时及离线安装重试。桌面与手机均能重试后断网刷新。冷热启动 12/12 通过，36 次离线查看未新增模型请求。见 verification/P02.md 和 verification/P02-loading.json。",
     "deps": ["P01"],
     "action": "按 P01 的请求记录排查音频失败重试、离线安装、模型超时回退与图片竞争。先复现，再只修复影响最大的一项。",
     "accept": "模拟断网 30 秒、音频 503 和大图延迟 20 秒，分别记录请求次数。交互不触发连续重试，恢复联网后能重试，预览与档案详情可用。",
@@ -45,6 +46,7 @@
       "src/audio.ts",
       "src/pwa.ts",
       "scripts/pwa-worker.js",
+      "scripts/check-weak-loading.py",
       "src/scene.ts"
     ]
   },

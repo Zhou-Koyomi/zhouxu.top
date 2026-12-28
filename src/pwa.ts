@@ -51,32 +51,42 @@ export async function initPwa(notify: (message: string) => void) {
   tell = notify;
   if (started || !import.meta.env.PROD || !window.isSecureContext || !("serviceWorker" in navigator)) return;
   started = true;
+  // Keep page-wide observers independent of the number of install attempts.
+  void navigator.serviceWorker.ready.then(() => { ready = true; failed = false; refresh(); });
+  let lastCheck = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - lastCheck > 3_600_000) {
+      lastCheck = Date.now(); void registration?.update().catch(() => {});
+    }
+  });
+  await registerOfflineCopy();
+}
+
+async function registerOfflineCopy() {
   try {
-    registration = await navigator.serviceWorker.register(assetUrl("sw.js"), {
+    const current = await navigator.serviceWorker.register(assetUrl("sw.js"), {
       scope: import.meta.env.BASE_URL, updateViaCache: "none",
     });
+    registration = current;
+    let watched: ServiceWorker | undefined;
     const watch = () => {
-      const worker = registration?.installing;
-      if (!worker) return;
+      const worker = current.installing;
+      if (!worker || watched === worker) return;
+      watched = worker;
       worker.addEventListener("statechange", () => {
+        if (current !== registration || watched !== worker) return;
         if (worker.state === "installed") {
           failed = false;
           refresh();
-        } else if (worker.state === "redundant" && !registration?.active) {
+        } else if (worker.state === "redundant" && !current.active) {
+          current.removeEventListener("updatefound", watch);
+          registration = undefined;
           failed = true; refresh();
         }
       });
     };
-    registration.addEventListener("updatefound", watch);
+    current.addEventListener("updatefound", watch);
     watch();
-    refresh();
-    void navigator.serviceWorker.ready.then(() => { ready = true; failed = false; refresh(); });
-    let lastCheck = Date.now();
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && Date.now() - lastCheck > 3_600_000) {
-        lastCheck = Date.now(); void registration?.update().catch(() => {});
-      }
-    });
   } catch { failed = true; }
   refresh();
 }
@@ -98,11 +108,10 @@ document.addEventListener("click", async event => {
     button.disabled = true;
     registration.waiting.postMessage({ type: "RHINE_APPLY_UPDATE" });
   }
-  if (button.dataset.pwaAction === "retry") {
+  if (button.dataset.pwaAction === "retry" && failed) {
     failed = false;
     refresh();
-    if (registration) {
-      try { await registration.update(); } catch { failed = true; refresh(); }
-    } else { started = false; void initPwa(tell); }
+    // A failed first install can leave no registration for update() to use.
+    await registerOfflineCopy();
   }
 });
