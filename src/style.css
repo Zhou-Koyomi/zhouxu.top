@@ -974,6 +974,22 @@ button {
 .detail-footnote button:hover {
   text-decoration: underline;
 }
+.detail-footnote.has-related {
+  margin-top: 10px;
+  align-items: center;
+}
+.detail-footnote.has-related :is([data-result], a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  font-size: 13px;
+  color: var(--theme-ink, #48483d);
+}
+@media (pointer: coarse) {
+  .detail-footnote.has-related :is([data-result], a) {
+    min-height: 44px;
+  }
+}
 .modal-backdrop {
   position: absolute;
   inset: 0;

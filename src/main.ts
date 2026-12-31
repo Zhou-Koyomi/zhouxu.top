@@ -737,6 +737,8 @@ function renderDetail() {
   const artExt = art ? art.src.slice(art.src.lastIndexOf(".")) : "";
   const galleryHref = r.id === "X-003" ? "/gallery/" :
     r.category === "视觉作品" ? `/gallery/#${r.id}` : "";
+  const relatedId = r.id === "X-017" ? "X-027" : r.id === "X-027" ? "X-017" : null;
+  const related = relatedId ? records.findIndex(item => item.id === relatedId && !item.draft) : -1;
   $("#object-id").textContent = "NO." + String(selected + 1).padStart(3, "0");
   $("#detail-content").innerHTML = `
   <div class="detail-kicker"><span>FILE ${r.id}</span><span>${escapeHtml(r.clearance)}</span></div>
@@ -746,8 +748,16 @@ function renderDetail() {
   <div class="detail-tabs" role="tablist"><button id="tab-overview" class="active" role="tab" aria-controls="tab-panel" aria-selected="true" data-tab="overview">01 <span>概述</span></button><button id="tab-notes" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="notes">02 <span>详细内容</span></button><button id="tab-history" role="tab" aria-controls="tab-panel" aria-selected="false" data-tab="history">03 <span>访问日志</span></button><i class="tab-indicator" aria-hidden="true"></i></div>
   <div id="tab-panel" class="tab-panel" role="tabpanel">${overview()}</div>
   <div class="detail-actions"><div class="detail-actions-main"><button class="solid-button" data-action="bookmark">${saved.has(r.id) ? "− REMOVE FROM SAVED" : "＋ SAVE ARCHIVE"}<span>${saved.has(r.id) ? "已收藏" : "收藏档案"}</span></button>${art ? `<a class="export-button download-button" href="${art.src}" download="${escapeHtml(art.title)}${artExt}" aria-label="下载 ${escapeHtml(art.title)} 原图">下载原图 <span>↓</span></a>` : ""}</div><a class="export-button" href="${assetUrl(`archives/ZHOUXU-${r.id}.txt`)}" download="ZHOUXU-${r.id}.txt" aria-label="导出 ${r.id} 档案">EXPORT <span>↓</span></a></div>
-  <div class="detail-footnote"><button class="footnote-link" data-action="contact">联系我 ↗</button>${!isWallpaper && galleryHref ? `<a href="${galleryHref}">轻量画廊 ↗</a>` : ""}<span>${String(published.indexOf(r) + 1).padStart(3, "0")} / ${String(published.length).padStart(3, "0")}</span></div>`;
+  <div class="detail-footnote${related >= 0 ? " has-related" : ""}">
+    <button class="footnote-link" data-action="contact">联系我 ↗</button>
+    ${!isWallpaper && galleryHref ? `<a href="${galleryHref}">轻量画廊 ↗</a>` : ""}
+    ${related >= 0 ? `<button class="footnote-link" data-result="${related}">${relatedId} · ${r.id === "X-017" ? "360° 加载笔记" : "个人网站"} ↗</button>` : ""}
+    ${!isWallpaper && r.id === "X-027" ? `<a href="${escapeHtml(r.source)}" target="_blank" rel="noopener noreferrer">代码与实测 ↗</a>` : ""}
+    <span>${String(published.indexOf(r) + 1).padStart(3, "0")} / ${String(published.length).padStart(3, "0")}</span>
+  </div>`;
   $("#detail-content").setAttribute("tabindex", "-1");
+  // A link at the bottom of a mobile document must open the new one at its title.
+  $("#detail-content").scrollTop = 0;
   $('[data-action="bookmark"]').setAttribute(
     "aria-pressed",
     String(saved.has(r.id)),
