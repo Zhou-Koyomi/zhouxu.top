@@ -59,7 +59,34 @@ export class ModelViewer {
   private pipeline: ReturnType<typeof createViewerPipeline>;
   private quality = normalizeQuality(undefined);
   private superPerformance = false;
+  private prepared?: Promise<ModelSource | undefined>;
+
+  prepare(source: ModelSource) {
+    // Retain shader references until the real model has rendered. It gets
+    // its own up-to-date label, clarity, and theme, even on an early click.
+    this.prepared = this.compileSource(source);
+  }
+
+  private async compileSource(source: ModelSource) {
+    try {
+      await this.renderer.compileAsync(source.model, this.camera, this.scene);
+      return source;
+    } catch (error) {
+      source.dispose();
+      console.warn("Viewer precompile failed", error);
+    }
+  }
+
+  get hasPreparation() { return !!this.prepared; }
+
+  async releasePreparation() {
+    const pending = this.prepared;
+    this.prepared = undefined;
+    if (pending) (await pending)?.dispose();
+  }
+
   dispose() {
+    void this.releasePreparation();
     this.disposeDeviceListener?.();
     this.request++;
     if (this.isOpen) this.finishClose();
@@ -167,15 +194,15 @@ export class ModelViewer {
         <button class="viewer-reset" data-viewer="reset">复位视角 <span>↗</span></button>
       </footer>
       <div class="viewer-state" aria-live="polite">已组装</div>`;
-    parent.appendChild(this.root);
     this.processButton = this.root.querySelector('[data-viewer="process"]')!;
-    this.disposeDeviceListener = onInputDevice(() => this.updateHelp());
     this.canvasHost = this.root.querySelector(".viewer-canvas")!;
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    parent.appendChild(this.root);
+    this.disposeDeviceListener = onInputDevice(() => this.updateHelp());
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.domElement.tabIndex = 0;
     this.renderer.domElement.setAttribute(
@@ -441,6 +468,7 @@ export class ModelViewer {
       this.setStatus("已组装");
       // Render before revealing the canvas so a new model never flashes in.
       this.update(this.lastTime);
+      void this.releasePreparation();
       if (this.motion.viewerModelTransition)
         this.modelTransition = this.canvasHost.animate(
           [

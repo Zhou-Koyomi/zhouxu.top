@@ -354,6 +354,41 @@ let threeState: "on" | "closing" | "off" | "loading" = "on";
 let resumeCell: { lane: number; row: number } | undefined;
 let resumeSelection = -1;
 let viewer: ModelViewer | undefined;
+let viewerIdle: number | undefined;
+let preparationAttempted = false;
+
+function ensureViewer() {
+  return viewer ??= new ModelViewer(
+    $("#stage"),
+    () => {
+      audio.setScene(mode);
+      audio.play("page-close");
+    },
+    sound => audio.play(sound === "tick" ? "ui-tick" : sound),
+  );
+}
+
+// Only prepare the standard assembly, after the first document is visible.
+// Never fetch an artwork or force a deadline on busy devices.
+function scheduleViewerPreparation(active: ArchiveScene) {
+  if (
+    preparationAttempted || viewer || viewerIdle !== undefined ||
+    !window.requestIdleCallback || isWallpaper || filmEnabled ||
+    superPerformanceEnabled() || ARTWORKS[records[selected].id]
+  ) return;
+  viewerIdle = requestIdleCallback(() => {
+    viewerIdle = undefined;
+    if (viewer || scene !== active || mode !== "detail" || document.hidden || modal || superPerformanceEnabled()) return;
+    preparationAttempted = true;
+    try {
+      const target = ensureViewer();
+      void active.createAssemblyModel().then(source => target.prepare(source))
+        .catch(error => console.warn("Skipped viewer preparation", error));
+    } catch (error) {
+      console.warn("Skipped viewer preparation", error);
+    }
+  });
+}
 const accessLog: { id: string; time: string }[] = [];
 const columnMemory = archiveColumns.map((_, lane) => columnFiles(lane)[0]);
 function recordAccess() {
@@ -529,6 +564,16 @@ function setMode(next: Mode) {
     $("#hover-label").hidden = true;
   }
   if (next === "detail" && mode !== "detail") recordAccess();
+  if (next !== "detail") {
+    if (viewerIdle !== undefined) cancelIdleCallback(viewerIdle);
+    viewerIdle = undefined;
+    // A reader who never opened 360° should not keep a second GL context.
+    if (viewer?.hasPreparation && !viewer.isOpen) {
+      const unused = viewer;
+      viewer = undefined;
+      void unused.releasePreparation().then(() => unused.dispose());
+    }
+  }
   mode = next;
   syncWallpaperBackground();
   audio.setScene(next);
@@ -1101,14 +1146,7 @@ document.addEventListener("click", (e) => {
     // Safari does not always focus a button when it is tapped. Capture the
     // actual opener so closing the modal reliably restores the right control.
     el.focus({ preventScroll: true });
-    viewer ??= new ModelViewer(
-      $("#stage"),
-      () => {
-        audio.setScene(mode);
-        audio.play("page-close");
-      },
-      (sound) => audio.play(sound === "tick" ? "ui-tick" : sound),
-    );
+    const viewer = ensureViewer();
     audio.setScene("viewer");
     viewer.setSuperPerformance(superPerformanceEnabled());
     viewer.setQuality(effectiveRenderQuality());
@@ -1427,6 +1465,7 @@ function frame(ms: number) {
     ) {
       $("#detail-content").focus({ preventScroll: true });
       pendingDetailFocus = false;
+      scheduleViewerPreparation(scene);
     }
   }
   $("#stage").style.setProperty(
